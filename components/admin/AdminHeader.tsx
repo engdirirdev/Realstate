@@ -190,27 +190,28 @@ export default function AdminHeader({
       {/* Mobile Sidebar Overlay Drawer */}
       {mobileMenuOpen && (
         <div className="lg:hidden fixed inset-0 z-50 flex">
-          {/* Backdrop */}
+          {/* Light Backdrop so page stays visible */}
           <div
-            className="fixed inset-0 bg-black/60 backdrop-blur-xs transition-opacity"
+            className="fixed inset-0 bg-[#0B1728]/35 backdrop-blur-[1px] transition-opacity"
             onClick={() => setMobileMenuOpen(false)}
           />
 
-          {/* Drawer content */}
-          <div className="relative flex-1 flex flex-col max-w-xs w-full bg-[#0B1728] shadow-2xl">
-            <div className="h-[72px] min-h-[72px] px-5 border-b border-white/10 flex items-center justify-between bg-[#0B1728]">
+          {/* Compact Drawer content */}
+          <div className="relative flex flex-col w-[230px] max-w-[66vw] bg-[#0B1728] shadow-2xl border-r border-[#D6A536]/25">
+            <div className="h-14 min-h-14 px-3.5 border-b border-white/10 flex items-center justify-between bg-[#0B1728]">
               <BrandLogo variant="dark" href="/admin" size="sm" />
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-white/5 transition-colors"
+                className="p-1.5 text-slate-400 hover:text-white rounded-lg hover:bg-white/10 transition-colors cursor-pointer"
+                aria-label="Close navigation menu"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             <div
-              className="flex-1 overflow-y-auto scrollbar-hide py-4"
+              className="flex-1 overflow-y-auto scrollbar-hide py-2.5"
               onClick={() => setMobileMenuOpen(false)}
             >
               <AdminSidebarNav />

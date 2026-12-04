@@ -207,10 +207,13 @@ export default function Navbar() {
           </div>
         </div>
 
-        {/* ── Mobile Menu: 5 Main Tabs + Login ── */}
+        {/* ── Mobile Menu: Compact floating panel on right so page stays visible ── */}
         {mobileOpen && (
-          <div id="mobile-navigation-menu" className="md:hidden py-4 border-t border-[#E8E1D5] animate-fade-in bg-white">
-            <div className="flex flex-col gap-1">
+          <div
+            id="mobile-navigation-menu"
+            className="md:hidden absolute right-3 top-[68px] w-[225px] max-w-[68vw] py-2.5 px-2 rounded-2xl border border-[#E8E1D5] bg-white/98 backdrop-blur-md shadow-2xl animate-fade-in"
+          >
+            <div className="flex flex-col gap-0.5">
               {publicNavLinks.map(({ href, label, labelSo }) => {
                 const isActive = pathname === href || (href !== "/" && pathname.startsWith(href));
                 return (
@@ -220,7 +223,7 @@ export default function Navbar() {
                     prefetch={true}
                     onClick={() => setMobileOpen(false)}
                     className={cn(
-                      "px-4 py-2.5 rounded-xl text-sm font-semibold transition-colors",
+                      "px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors",
                       isActive
                         ? "text-[#0B1728] font-bold bg-[#F5F1E8] border border-[#E8E1D5]"
                         : "text-[#475569] hover:text-[#0B1728] hover:bg-[#F5F1E8]"
@@ -230,12 +233,12 @@ export default function Navbar() {
                   </Link>
                 );
               })}
-              <div className="border-t border-[#E8E1D5] pt-3 mt-2 flex flex-col gap-2 px-3">
+              <div className="border-t border-[#E8E1D5] pt-2 mt-1.5 flex flex-col gap-1.5 px-1">
                 {session ? (
                   <Link
                     href={isAdmin ? "/admin" : isCustomer ? "/customer" : "/dashboard"}
                     prefetch={true}
-                    className="bg-gradient-to-r from-[#D6A536] to-[#E2B952] text-[#0B1728] text-center text-sm py-2.5 rounded-xl font-bold shadow-sm"
+                    className="bg-gradient-to-r from-[#D6A536] to-[#E2B952] text-[#0B1728] text-center text-xs py-2 rounded-xl font-bold shadow-sm"
                     onClick={() => setMobileOpen(false)}
                   >
                     Go to Portal ({roleLabel})
@@ -245,7 +248,7 @@ export default function Navbar() {
                     href="/login"
                     prefetch={true}
                     onClick={() => setMobileOpen(false)}
-                    className="bg-gradient-to-r from-[#D6A536] to-[#E2B952] text-[#0B1728] text-center text-sm py-2.5 rounded-xl font-bold shadow-sm"
+                    className="bg-gradient-to-r from-[#D6A536] to-[#E2B952] text-[#0B1728] text-center text-xs py-2 rounded-xl font-bold shadow-sm"
                   >
                     Login
                   </Link>

@@ -72,7 +72,7 @@ export default function Navbar() {
         scrolled ? "shadow-[0_4px_20px_-6px_rgba(11,23,40,0.08)]" : ""
       )}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div className="w-full px-4 sm:px-6 lg:px-8">
         <div className="relative flex items-center justify-between h-16">
           {/* ── Logo ── */}
           <BrandLogo variant="light" size="md" />

@@ -112,8 +112,11 @@ export default function CapacitorBridge() {
   }, [router]);
 
   // 2. Push Notifications registration when authenticated on native Android
+  //    Guarded by NEXT_PUBLIC_ENABLE_PUSH_NOTIFICATIONS=true so Android never crashes
+  //    with "Default FirebaseApp is not initialized" before google-services.json is added.
   useEffect(() => {
     if (status !== "authenticated") return;
+    if (process.env.NEXT_PUBLIC_ENABLE_PUSH_NOTIFICATIONS !== "true") return;
 
     let cleanupFns: Array<() => void> = [];
     let active = true;

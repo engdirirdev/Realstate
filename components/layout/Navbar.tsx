@@ -211,7 +211,7 @@ export default function Navbar() {
         {mobileOpen && (
           <div
             id="mobile-navigation-menu"
-            className="md:hidden absolute right-3 top-[68px] w-[225px] max-w-[68vw] py-2.5 px-2 rounded-2xl border border-[#E8E1D5] bg-white/98 backdrop-blur-md shadow-2xl animate-fade-in"
+            className="md:hidden absolute right-3 top-[68px] z-50 w-[225px] max-w-[68vw] py-2.5 px-2 rounded-2xl border border-[#E8E1D5] bg-white shadow-2xl animate-fade-in"
           >
             <div className="flex flex-col gap-0.5">
               {publicNavLinks.map(({ href, label, labelSo }) => {
@@ -226,7 +226,7 @@ export default function Navbar() {
                       "px-3.5 py-2 rounded-xl text-xs font-semibold transition-colors",
                       isActive
                         ? "text-[#0B1728] font-bold bg-[#F5F1E8] border border-[#E8E1D5]"
-                        : "text-[#475569] hover:text-[#0B1728] hover:bg-[#F5F1E8]"
+                        : "text-[#0B1728]/80 hover:text-[#0B1728] hover:bg-[#F5F1E8]"
                     )}
                   >
                     {isSo ? labelSo : label}

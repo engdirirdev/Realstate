@@ -31,9 +31,10 @@ export default function CapacitorBridge() {
         const { Capacitor } = await import("@capacitor/core");
         if (!Capacitor.isNativePlatform() || !active) return;
 
-        // StatusBar (#0B1728 Deep Navy)
+        // StatusBar (#0B1728 Deep Navy, never overlapping navbar)
         try {
           const { StatusBar, Style } = await import("@capacitor/status-bar");
+          await StatusBar.setOverlaysWebView({ overlay: false });
           await StatusBar.setStyle({ style: Style.Dark });
           await StatusBar.setBackgroundColor({ color: "#0B1728" });
         } catch {

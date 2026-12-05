@@ -133,46 +133,46 @@ export default async function HomePage() {
       {/* ─── 2. HERO STATISTICS STRIP ───────────────────────── */}
       <section className="bg-[#0B1728] border-y border-[#D6A536]/25 py-6">
         <div className="section-container">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="flex items-center gap-3.5 p-4 rounded-2xl bg-white/[0.04] border border-[#D6A536]/20 text-white">
-              <div className="w-10 h-10 rounded-xl bg-[#D6A536]/15 border border-[#D6A536]/35 flex items-center justify-center text-[#D6A536] flex-shrink-0">
-                <Building2 className="w-5 h-5" />
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+            <div className="flex items-center gap-3 p-3 sm:p-4 rounded-2xl bg-white/[0.04] border border-[#D6A536]/20 text-white min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#D6A536]/15 border border-[#D6A536]/35 flex items-center justify-center text-[#D6A536] flex-shrink-0">
+                <Building2 className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <p className="text-xl sm:text-2xl font-black text-white">
+              <div className="min-w-0">
+                <p className="text-lg sm:text-2xl font-black text-white truncate">
                   {totalCount}
                 </p>
-                <p className="text-xs text-[#94A3B8] font-medium">Verified Listings</p>
+                <p className="text-[11px] sm:text-xs text-[#94A3B8] font-medium truncate">Verified Listings</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3.5 p-4 rounded-2xl bg-white/[0.04] border border-[#D6A536]/20 text-white">
-              <div className="w-10 h-10 rounded-xl bg-[#D6A536]/15 border border-[#D6A536]/35 flex items-center justify-center text-[#D6A536] flex-shrink-0">
-                <Users className="w-5 h-5" />
+            <div className="flex items-center gap-3 p-3 sm:p-4 rounded-2xl bg-white/[0.04] border border-[#D6A536]/20 text-white min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#D6A536]/15 border border-[#D6A536]/35 flex items-center justify-center text-[#D6A536] flex-shrink-0">
+                <Users className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <p className="text-xl sm:text-2xl font-black text-white">6 Villages</p>
-                <p className="text-xs text-[#94A3B8] font-medium">Full Abudwak Coverage</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3.5 p-4 rounded-2xl bg-white/[0.04] border border-[#D6A536]/20 text-white">
-              <div className="w-10 h-10 rounded-xl bg-[#D6A536]/15 border border-[#D6A536]/35 flex items-center justify-center text-[#D6A536] flex-shrink-0">
-                <Award className="w-5 h-5" />
-              </div>
-              <div>
-                <p className="text-xl sm:text-2xl font-black text-white">100%</p>
-                <p className="text-xs text-[#94A3B8] font-medium">Verified Local Agents</p>
+              <div className="min-w-0">
+                <p className="text-lg sm:text-2xl font-black text-white truncate">6 Villages</p>
+                <p className="text-[11px] sm:text-xs text-[#94A3B8] font-medium truncate">Full Abudwak Coverage</p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3.5 p-4 rounded-2xl bg-white/[0.04] border border-[#D6A536]/20 text-white">
-              <div className="w-10 h-10 rounded-xl bg-[#D6A536]/15 border border-[#D6A536]/35 flex items-center justify-center text-[#D6A536] flex-shrink-0">
-                <Star className="w-5 h-5" />
+            <div className="flex items-center gap-3 p-3 sm:p-4 rounded-2xl bg-white/[0.04] border border-[#D6A536]/20 text-white min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#D6A536]/15 border border-[#D6A536]/35 flex items-center justify-center text-[#D6A536] flex-shrink-0">
+                <Award className="w-4 h-4 sm:w-5 sm:h-5" />
               </div>
-              <div>
-                <p className="text-xl sm:text-2xl font-black text-white">Galmudug</p>
-                <p className="text-xs text-[#94A3B8] font-medium">Abudwak Market Leader</p>
+              <div className="min-w-0">
+                <p className="text-lg sm:text-2xl font-black text-white truncate">100%</p>
+                <p className="text-[11px] sm:text-xs text-[#94A3B8] font-medium truncate">Verified Local Agents</p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 p-3 sm:p-4 rounded-2xl bg-white/[0.04] border border-[#D6A536]/20 text-white min-w-0">
+              <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#D6A536]/15 border border-[#D6A536]/35 flex items-center justify-center text-[#D6A536] flex-shrink-0">
+                <Star className="w-4 h-4 sm:w-5 sm:h-5" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-lg sm:text-2xl font-black text-white truncate">Galmudug</p>
+                <p className="text-[11px] sm:text-xs text-[#94A3B8] font-medium truncate">Abudwak Market Leader</p>
               </div>
             </div>
           </div>

@@ -213,13 +213,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <JsonLd data={agentSchema} />
         <JsonLd data={webSiteSchema} />
       </head>
-      <body suppressHydrationWarning className="font-sans antialiased min-h-screen bg-[#F5F1E8] text-[#0B1728]">
+      <body suppressHydrationWarning className="font-sans antialiased min-h-screen w-full max-w-full overflow-x-clip bg-[#F5F1E8] text-[#0B1728]">
         <SkipToContent />
         <Providers>
           <GlobalLanguageTranslator />
           <AutoRefreshSync />
           <CapacitorBridge />
-          <div id="main-content" suppressHydrationWarning>
+          <div id="main-content" suppressHydrationWarning className="w-full max-w-full overflow-x-clip">
             {children}
           </div>
           <Toaster />

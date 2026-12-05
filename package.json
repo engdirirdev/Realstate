@@ -17,6 +17,7 @@
     "db:reset": "prisma migrate reset --force",
     "mobile:assets": "node scripts/generate-android-assets.mjs",
     "mobile:sync": "npx cap sync android",
+    "mobile:usb": "node -e \"process.env.CAPACITOR_SERVER_URL='http://localhost:3000'; require('child_process').execSync('npx cap sync android', { stdio: 'inherit' });\"",
     "mobile:dev": "node -e \"process.env.CAPACITOR_SERVER_URL='http://10.0.2.2:3000'; require('child_process').execSync('npx cap sync android', { stdio: 'inherit' });\"",
     "mobile:open": "npx cap open android",
     "test:phase1": "node tests/phase1-verification.mjs",

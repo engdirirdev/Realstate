@@ -17,6 +17,7 @@ import { Building2, CheckCircle2, XCircle, Clock, Eye, Sparkles, Pencil } from "
 import { formatPrice, getPropertyTypeLabel } from "@/lib/utils";
 import AdminPropertyReviewModal from "@/components/AdminPropertyReviewModal";
 import { THUMBNAIL_BLUR_DATA_URL } from "@/lib/image-utils";
+import { syncRentalLifecycle } from "@/lib/transactions";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = { title: "Manage Properties – Admin | Kiro-Maal Real Estate" };
@@ -31,6 +32,7 @@ export default async function AdminPropertiesPage({
   const params = await searchParams;
   const session = await auth();
   if (!session || (session.user as any)?.role !== "ADMIN") redirect("/dashboard");
+  await syncRentalLifecycle();
 
   const statusFilter = params.status as Status;
   const currentPage = Math.max(1, Number(params.page) || 1);

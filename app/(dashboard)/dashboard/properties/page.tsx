@@ -1,4 +1,4 @@
-export const revalidate = 30;
+export const dynamic = "force-dynamic";
 // ================================================================
 // PAGE NAME  : Manager Dashboard — Property Management
 // ROUTE      : /dashboard/properties
@@ -24,6 +24,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { formatPrice, getPropertyTypeLabel } from "@/lib/utils";
+import { syncRentalLifecycle } from "@/lib/transactions";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -40,6 +41,7 @@ export default async function ManagerPropertiesPage({
 }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
+  await syncRentalLifecycle();
 
   const params = await searchParams;
   const statusFilter = params.status as Status;

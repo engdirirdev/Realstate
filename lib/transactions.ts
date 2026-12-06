@@ -13,6 +13,9 @@ import { randomBytes } from "crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { computeRental } from "@/lib/rental-pricing";
+import { validateBookingDates } from "@/lib/validation";
+import { invalidatePropertyCache, dbCache } from "@/lib/cache";
+import { revalidatePath } from "next/cache";
 
 export class TxnError extends Error {
   status: number;
@@ -228,11 +231,15 @@ export async function createRentalRequest(
   paymentMethod?: string,
   transactionRef?: string
 ) {
-  const start = startOfDay(new Date(startInput));
-  const end = startOfDay(new Date(endInput));
-  if (isNaN(start.getTime()) || isNaN(end.getTime())) throw new TxnError("Please choose valid rental dates.");
-  if (start < startOfDay(new Date())) throw new TxnError("The start date cannot be in the past.");
-  if (end <= start) throw new TxnError("The end date must be after the start date.");
+  const dateCheck = validateBookingDates(startInput, endInput, { requireEndDate: true });
+  if (!dateCheck.valid || !dateCheck.startDate || !dateCheck.endDate) {
+    throw new TxnError(dateCheck.error || "Please choose valid rental dates.", 400);
+  }
+  const start = dateCheck.startDate;
+  const end = dateCheck.endDate;
+
+  // Ensure any expired rentals have freed the property before locking
+  await syncRentalLifecycle(true);
 
   return prisma.$transaction(async (tx) => {
     const property = await lockProperty(tx, propertyId);
@@ -583,6 +590,9 @@ export async function reviewRequest(
         return updated;
       } else {
         // RENTAL APPROVAL WORKFLOW
+        if (req.endDate && new Date(req.endDate) <= new Date()) {
+          throw new TxnError("Cannot approve a rental booking whose end date has already passed.", 400);
+        }
         if (await hasRentalOverlap(tx, property.id, req.startDate, req.endDate, req.id)) {
           throw new TxnError("This property is no longer available for the selected rental period.", 409);
         }
@@ -939,26 +949,56 @@ export async function payTransaction(
 }
 
 // ----------------------------------------------------------------
-// RENTAL LIFECYCLE (lazy – runs on read paths, throttled)
+// RENTAL LIFECYCLE (auto-expires finished rentals & restores availability)
 // ----------------------------------------------------------------
 
 let lastSync = 0;
+let activeSyncPromise: Promise<void> | null = null;
 
-export async function syncRentalLifecycle(force = false) {
-  const now = new Date();
-  if (!force && now.getTime() - lastSync < 60_000) return;
-  lastSync = now.getTime();
+function notifyLifecycleCacheInvalidation(propertyIds: string[]) {
   try {
-    // 1. Expire finished rentals and free the property in batched queries
+    invalidatePropertyCache();
+    dbCache.invalidateTags([
+      "properties",
+      "home",
+      "featured",
+      "rentals",
+      "bookings",
+      "transactions",
+      "payments",
+      ...propertyIds.map((pid) => `property-${pid}`),
+    ]);
+    revalidatePath("/");
+    revalidatePath("/properties");
+    revalidatePath("/customer/properties");
+    revalidatePath("/admin/properties");
+    revalidatePath("/dashboard/properties");
+    for (const pid of propertyIds) {
+      revalidatePath(`/properties/${pid}`);
+      revalidatePath(`/customer/properties/${pid}`);
+    }
+  } catch {
+    // Revalidation can safely no-op outside a Next request lifecycle
+  }
+}
+
+async function runRentalLifecycleSync(): Promise<void> {
+  const now = new Date();
+  const freedPropertyIds: string[] = [];
+
+  try {
+    // 1. Expire finished RentalRequest rows (where endDate <= now)
     const expired = await prisma.rentalRequest.findMany({
-      where: { status: "ACTIVE", endDate: { lte: now } },
+      where: {
+        endDate: { lte: now },
+        OR: [{ status: "ACTIVE" }, { rentalStatus: "ACTIVE" }],
+      },
       select: { id: true, propertyId: true, customerId: true, requestNo: true },
     });
+
     if (expired.length > 0) {
       const expiredIds = expired.map((r) => r.id);
-      const expiredPropertyIds = Array.from(new Set(expired.map((r) => r.propertyId)));
 
-      // Batched update of expired requests and transactions
       await prisma.$transaction([
         prisma.rentalRequest.updateMany({
           where: { id: { in: expiredIds } },
@@ -970,51 +1010,144 @@ export async function syncRentalLifecycle(force = false) {
         }),
       ]);
 
-      // Check which properties still have active rentals
-      const stillActive = await prisma.rentalRequest.findMany({
+      await prisma.notification
+        .createMany({
+          data: expired.map((r) => ({
+            userId: r.customerId,
+            title: "Rental Period Ended",
+            message: `Your rental ${r.requestNo} has ended and the property has returned to the market.`,
+            type: "TRANSACTION",
+            linkUrl: "/customer/rentals",
+          })),
+        })
+        .catch(() => {});
+    }
+
+    // 2. Also complete any Booking rows whose endDate has passed
+    await prisma.booking
+      .updateMany({
         where: {
-          propertyId: { in: expiredPropertyIds },
-          status: "ACTIVE",
-          bookingStatus: { in: ["APPROVED", "CONFIRMED"] },
-          startDate: { lte: now },
-          endDate: { gt: now },
+          status: "CONFIRMED",
+          endDate: { not: null, lte: now },
         },
-        select: { propertyId: true },
-      });
-      const activePropSet = new Set(stillActive.map((s) => s.propertyId));
-      const toFree = expiredPropertyIds.filter((pid) => !activePropSet.has(pid));
+        data: { status: "COMPLETED" },
+      })
+      .catch(() => {});
+
+    // 3. Reconcile ALL properties currently marked RENTED that no longer have an active unexpired rental
+    const rentedProps = await prisma.property.findMany({
+      where: {
+        listingType: "FOR_RENT",
+        OR: [{ status: "RENTED" }, { availabilityStatus: "RENTED" }],
+      },
+      select: { id: true, title: true },
+    });
+
+    if (rentedProps.length > 0) {
+      const rentedIds = rentedProps.map((p) => p.id);
+
+      const [stillActiveRentals, stillActiveBookings, anyHistoricalRentals] = await Promise.all([
+        prisma.rentalRequest.findMany({
+          where: {
+            propertyId: { in: rentedIds },
+            endDate: { gt: now },
+            OR: [{ status: "ACTIVE" }, { rentalStatus: "ACTIVE" }],
+          },
+          select: { propertyId: true },
+        }),
+        prisma.booking.findMany({
+          where: {
+            propertyId: { in: rentedIds },
+            status: "CONFIRMED",
+            OR: [{ endDate: null }, { endDate: { gt: now } }],
+          },
+          select: { propertyId: true },
+        }),
+        prisma.rentalRequest.findMany({
+          where: { propertyId: { in: rentedIds } },
+          select: { propertyId: true },
+          distinct: ["propertyId"],
+        }),
+      ]);
+
+      const activePropSet = new Set<string>([
+        ...stillActiveRentals.map((r) => r.propertyId),
+        ...stillActiveBookings.map((b) => b.propertyId),
+      ]);
+      const hadRentalRecordSet = new Set<string>([
+        ...expired.map((e) => e.propertyId),
+        ...anyHistoricalRentals.map((h) => h.propertyId),
+      ]);
+
+      // Free any RENTED property that has expired rentals and no active unexpired rental
+      const toFree = rentedIds.filter(
+        (pid) => !activePropSet.has(pid) && hadRentalRecordSet.has(pid)
+      );
+
       if (toFree.length > 0) {
         await prisma.property.updateMany({
-          where: { id: { in: toFree }, status: "RENTED" },
+          where: { id: { in: toFree } },
           data: { status: "APPROVED", availabilityStatus: "AVAILABLE", isActive: true },
         });
+        freedPropertyIds.push(...toFree);
       }
-
-      // Batch notifications
-      await prisma.notification.createMany({
-        data: expired.map((r) => ({
-          userId: r.customerId,
-          title: "Rental Expired",
-          message: `Your rental ${r.requestNo} has ended.`,
-          type: "TRANSACTION",
-          linkUrl: "/customer/requests",
-        })),
-      });
     }
-    // 2. Activate paid rentals whose start date has arrived.
+
+    // 4. Activate approved rentals whose start date has arrived
     const starting = await prisma.rentalRequest.findMany({
-      where: { status: "ACTIVE", bookingStatus: { in: ["APPROVED", "CONFIRMED"] }, startDate: { lte: now }, endDate: { gt: now } },
+      where: {
+        OR: [{ status: "ACTIVE" }, { rentalStatus: "ACTIVE" }],
+        bookingStatus: { in: ["APPROVED", "CONFIRMED"] },
+        startDate: { lte: now },
+        endDate: { gt: now },
+      },
       select: { propertyId: true },
     });
     if (starting.length > 0) {
       const startingPropertyIds = Array.from(new Set(starting.map((r) => r.propertyId)));
-      await prisma.property.updateMany({
+      const marked = await prisma.property.updateMany({
         where: { id: { in: startingPropertyIds }, status: { in: ["APPROVED", "PUBLISHED"] } },
         data: { status: "RENTED", availabilityStatus: "RENTED", isActive: false },
       });
+      if (marked.count > 0) {
+        freedPropertyIds.push(...startingPropertyIds);
+      }
+    }
+
+    if (freedPropertyIds.length > 0) {
+      notifyLifecycleCacheInvalidation(Array.from(new Set(freedPropertyIds)));
     }
   } catch (e) {
     console.error("[syncRentalLifecycle]", e);
+  }
+}
+
+export async function syncRentalLifecycle(force = false): Promise<void> {
+  const nowMs = Date.now();
+  if (!force && nowMs - lastSync < 15_000) {
+    return activeSyncPromise ?? undefined;
+  }
+  if (activeSyncPromise) {
+    return activeSyncPromise;
+  }
+
+  lastSync = nowMs;
+  activeSyncPromise = runRentalLifecycleSync().finally(() => {
+    activeSyncPromise = null;
+  });
+  return activeSyncPromise;
+}
+
+// Background scheduler so expired rentals restore property availability even without traffic
+const globalForScheduler = globalThis as unknown as {
+  __kiromaalRentalScheduler?: NodeJS.Timeout;
+};
+if (typeof setInterval !== "undefined" && !globalForScheduler.__kiromaalRentalScheduler) {
+  globalForScheduler.__kiromaalRentalScheduler = setInterval(() => {
+    void syncRentalLifecycle(true);
+  }, 60_000);
+  if (globalForScheduler.__kiromaalRentalScheduler.unref) {
+    globalForScheduler.__kiromaalRentalScheduler.unref();
   }
 }
 
@@ -1041,14 +1174,14 @@ export async function createDirectRental(
     throw new TxnError("Only property managers and administrators can create direct rentals.", 403);
   }
 
-  const start = startOfDay(new Date(params.startDate));
-  const end = startOfDay(new Date(params.endDate));
-  if (isNaN(start.getTime()) || isNaN(end.getTime())) {
-    throw new TxnError("Please choose valid rental dates.");
+  const dateCheck = validateBookingDates(params.startDate, params.endDate, { requireEndDate: true });
+  if (!dateCheck.valid || !dateCheck.startDate || !dateCheck.endDate) {
+    throw new TxnError(dateCheck.error || "Please choose valid rental dates.", 400);
   }
-  if (end <= start) {
-    throw new TxnError("The end date must be after the check-in date.");
-  }
+  const start = dateCheck.startDate;
+  const end = dateCheck.endDate;
+
+  await syncRentalLifecycle(true);
 
   const now = new Date();
   const paymentStatus = params.paymentStatus === "PAID" ? "PAID" : "PENDING";

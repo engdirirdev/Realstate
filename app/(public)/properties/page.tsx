@@ -16,6 +16,7 @@ import {
   getCityDbVariants,
   getDistrictAliases,
 } from "@/lib/ai/nlu/location-resolver";
+import { syncRentalLifecycle } from "@/lib/transactions";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -39,7 +40,7 @@ export const metadata: Metadata = {
   },
 };
 
-export const revalidate = 60; // ISR: refresh every minute
+export const dynamic = "force-dynamic";
 
 function mapCategoryToPropertyType(name: string, slug?: string): string {
   const s = `${slug || ""} ${name}`.toLowerCase();
@@ -61,6 +62,7 @@ export default async function PropertiesPage({
 }: {
   searchParams: Promise<Record<string, string | string[]>>;
 }) {
+  await syncRentalLifecycle();
   const params = await searchParams;
   const {
     location,

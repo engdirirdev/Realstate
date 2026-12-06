@@ -33,10 +33,11 @@ import {
   getAreaMarketInsights,
 } from "@/lib/recommendation-engine";
 import { estimatePropertyPrice } from "@/lib/ai/valuation/valuation-service";
-import dynamic from "next/dynamic";
+import nextDynamic from "next/dynamic";
 import type { Metadata } from "next";
 import JsonLd from "@/components/seo/JsonLd";
 import { generatePropertySchema, generateBreadcrumbSchema } from "@/lib/seo-schema";
+import { syncRentalLifecycle } from "@/lib/transactions";
 
 // Enterprise Upgrade Components
 import PropertyMediaGallery from "@/components/property/PropertyMediaGallery";
@@ -51,7 +52,7 @@ import PropertyDynamicSpecs from "@/components/property/PropertyDynamicSpecs";
 import type { ComparableItem } from "@/components/property/PropertyCompareModal";
 
 // Code-split dynamic client components
-const PropertyMapSection = dynamic(() => import("@/components/property/PropertyMapSection"), {
+const PropertyMapSection = nextDynamic(() => import("@/components/property/PropertyMapSection"), {
   loading: () => (
     <div className="h-96 rounded-2xl bg-[#FCFBF7] border border-[#E8E1D4] animate-pulse flex items-center justify-center text-[#6B7280] text-sm font-medium">
       Loading Neighborhood Map &amp; Commute Insights...
@@ -59,16 +60,16 @@ const PropertyMapSection = dynamic(() => import("@/components/property/PropertyM
   ),
 });
 
-const AIPropertyInsights = dynamic(() => import("@/components/property/AIPropertyInsights"), {
+const AIPropertyInsights = nextDynamic(() => import("@/components/property/AIPropertyInsights"), {
   loading: () => (
     <div className="h-64 rounded-2xl bg-[#FCFBF7] border border-[#E8E1D4] animate-pulse flex items-center justify-center text-[#6B7280] text-sm font-medium">
       Loading AI Valuation Insights...
     </div>
   ),
 });
-const PropertyCompareModal = dynamic(() => import("@/components/property/PropertyCompareModal"));
-const PropertyScheduleTourModal = dynamic(() => import("@/components/property/PropertyScheduleTourModal"));
-const PropertyReviews = dynamic(() => import("@/components/PropertyReviews"), {
+const PropertyCompareModal = nextDynamic(() => import("@/components/property/PropertyCompareModal"));
+const PropertyScheduleTourModal = nextDynamic(() => import("@/components/property/PropertyScheduleTourModal"));
+const PropertyReviews = nextDynamic(() => import("@/components/PropertyReviews"), {
   loading: () => (
     <div className="p-8 rounded-3xl bg-[#FCFBF7] border border-[#E8E1D4] animate-pulse space-y-3">
       <div className="h-6 w-40 bg-[#E8E1D4] rounded-lg" />
@@ -79,7 +80,7 @@ const PropertyReviews = dynamic(() => import("@/components/PropertyReviews"), {
 
 type Props = { params: Promise<{ id: string }> };
 
-export const revalidate = 60; // ISR cache 60s
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
@@ -117,6 +118,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function PropertyDetailPage({ params }: Props) {
+  await syncRentalLifecycle();
   const { id } = await params;
 
   // 1. Parallelize primary property query and atomic viewCount increment

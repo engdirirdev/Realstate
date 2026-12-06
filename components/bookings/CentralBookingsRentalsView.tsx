@@ -39,6 +39,12 @@ import { toast } from "@/hooks/use-toast";
 import { formatPrice, cn } from "@/lib/utils";
 import { AddCustomerModal, CustomerCreatedData } from "@/components/customers/AddCustomerModal";
 import StatusBadge from "@/components/transactions/StatusBadge";
+import {
+  getLocalTodayDateString,
+  getMaxOneYearDateString,
+  getNextDayDateString,
+  validateBookingDates,
+} from "@/lib/validation";
 
 function getInitials(name?: string | null): string {
   if (!name) return "CL";
@@ -413,6 +419,16 @@ function CentralBookingsRentalsView({
       toast({
         title: "Required Fields Missing",
         description: "Please specify property, customer, check-in, and check-out dates.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const dateCheck = validateBookingDates(directCheckIn, directCheckOut, { requireEndDate: true });
+    if (!dateCheck.valid) {
+      toast({
+        title: "Invalid Rental Dates",
+        description: dateCheck.error || "Rental dates must start today or later and cannot exceed 12 months.",
         variant: "destructive",
       });
       return;
@@ -1863,6 +1879,8 @@ function CentralBookingsRentalsView({
                 </Label>
                 <Input
                   type="date"
+                  min={getLocalTodayDateString()}
+                  max={getMaxOneYearDateString()}
                   value={directCheckIn}
                   onChange={(e) => setDirectCheckIn(e.target.value)}
                   required
@@ -1875,6 +1893,8 @@ function CentralBookingsRentalsView({
                 </Label>
                 <Input
                   type="date"
+                  min={directCheckIn ? getNextDayDateString(directCheckIn) : getNextDayDateString()}
+                  max={getMaxOneYearDateString(directCheckIn || getLocalTodayDateString())}
                   value={directCheckOut}
                   onChange={(e) => setDirectCheckOut(e.target.value)}
                   required

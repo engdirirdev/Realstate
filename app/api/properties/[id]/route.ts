@@ -4,6 +4,7 @@ import { requireAuth } from "@/lib/auth-guards";
 import { canManageProperty } from "@/lib/rbac";
 import { cachedDbQuery, invalidatePropertyCache } from "@/lib/cache";
 import { cachedJsonResponse, CACHE_PROFILES } from "@/lib/api-cache";
+import { syncRentalLifecycle } from "@/lib/transactions";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -13,6 +14,7 @@ export async function GET(
   { params }: Props
 ) {
   try {
+    await syncRentalLifecycle();
     const { id } = await params;
     const property = await cachedDbQuery(
       ["property", id],

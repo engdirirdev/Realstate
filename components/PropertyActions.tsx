@@ -36,6 +36,12 @@ import {
 import { toast } from "@/hooks/use-toast";
 import { formatPrice } from "@/lib/utils";
 import { computeRental, PERIOD_LABEL } from "@/lib/rental-pricing";
+import {
+  getLocalTodayDateString,
+  getMaxOneYearDateString,
+  getNextDayDateString,
+  validateBookingDates,
+} from "@/lib/validation";
 import type { PaymentMethodConfig } from "@/lib/payment-settings";
 
 interface PropertyActionsProps {
@@ -130,7 +136,10 @@ export default function PropertyActions({
   );
   const [loadingMethods, setLoadingMethods] = useState(false);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalTodayDateString();
+  const maxStartDate = getMaxOneYearDateString(today);
+  const minEndDate = startDate ? getNextDayDateString(startDate) : getNextDayDateString(today);
+  const maxEndDate = getMaxOneYearDateString(startDate || today);
   const period = PERIOD_LABEL[(rentPeriod || "MONTHLY").toUpperCase()] || PERIOD_LABEL.MONTHLY;
 
   // Load centralized payment methods when opening the rental flow
@@ -155,12 +164,16 @@ export default function PropertyActions({
     }
   }, [rentOpen, paymentMethods.length, selectedMethodId]);
 
+  const dateValidation = useMemo(() => {
+    if (!startDate && !endDate) return null;
+    return validateBookingDates(startDate, endDate, { requireEndDate: Boolean(startDate && endDate) });
+  }, [startDate, endDate]);
+
   const rentalPreview = useMemo(() => {
     if (!startDate || !endDate) return null;
-    const s = new Date(startDate);
-    const e = new Date(endDate);
-    if (isNaN(s.getTime()) || isNaN(e.getTime()) || e <= s) return null;
-    return computeRental(resolvedBasePrice, rentPeriod, securityDeposit, s, e, {
+    const check = validateBookingDates(startDate, endDate, { requireEndDate: true });
+    if (!check.valid || !check.startDate || !check.endDate) return null;
+    return computeRental(resolvedBasePrice, rentPeriod, securityDeposit, check.startDate, check.endDate, {
       companyServiceFee: resolvedCompanyFee,
       legalTransferFee: resolvedLegalFee,
       brokerFee: 0,
@@ -223,6 +236,11 @@ export default function PropertyActions({
   };
 
   const submitRentalBooking = async () => {
+    const check = validateBookingDates(startDate, endDate, { requireEndDate: true });
+    if (!check.valid) {
+      toast({ title: "Invalid dates", description: check.error || "Please enter valid check-in and check-out dates.", variant: "destructive" });
+      return;
+    }
     if (!rentalPreview) {
       toast({ title: "Invalid dates", description: "Please enter valid check-in and check-out dates.", variant: "destructive" });
       return;
@@ -545,6 +563,7 @@ export default function PropertyActions({
                   <Input
                     type="date"
                     min={today}
+                    max={maxStartDate}
                     value={startDate}
                     onChange={(e) => setStartDate(e.target.value)}
                     className="h-10 border-[#E8E1D4] rounded-xl text-sm bg-white"
@@ -554,13 +573,24 @@ export default function PropertyActions({
                   <Label className="text-xs font-semibold text-[#07111F]">Check-out Date *</Label>
                   <Input
                     type="date"
-                    min={startDate || today}
+                    min={minEndDate}
+                    max={maxEndDate}
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                     className="h-10 border-[#E8E1D4] rounded-xl text-sm bg-white"
                   />
                 </div>
               </div>
+
+              {dateValidation && !dateValidation.valid && (
+                <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-semibold">
+                  {dateValidation.error}
+                </div>
+              )}
+
+              <p className="text-[11px] text-[#6B7280]">
+                Bookings must start from today onward and cannot exceed 12 months (1 year).
+              </p>
 
               {/* Booking Summary Box */}
               <div className="bg-[#F7F3EA] border border-[#E8E1D4] p-4 rounded-xl space-y-2 text-xs">

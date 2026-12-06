@@ -2,9 +2,11 @@ import { prisma } from "@/lib/prisma";
 import { getPaymentMethodsConfig } from "@/lib/payment-settings";
 import { EXECUTIVE_TEAM_SETTING_KEY, parseExecutiveTeam } from "@/lib/executive-team";
 import { dbCache } from "@/lib/cache";
+import { syncRentalLifecycle } from "@/lib/transactions";
 
 // ─── 1. RENTAL & BOOKINGS DASHBOARD DATA ───────────────────────────
 export async function getRentalDashboardData(userId: string, role: string) {
+  await syncRentalLifecycle();
   const cacheKey = `dashboard:rentals:${role}:${userId}`;
   return dbCache.getOrSet(cacheKey, 15, async () => {
     const andClauses: any[] = [];
@@ -399,6 +401,7 @@ export async function getSettingsDashboardData() {
 
 // ─── 6. CUSTOMER RENTALS & PURCHASES DATA ──────────────────────────
 export async function getCustomerRentalsData(customerId: string) {
+  await syncRentalLifecycle();
   return dbCache.getOrSet(`customer:rentals:${customerId}`, 15, async () => {
     const include = {
       property: {

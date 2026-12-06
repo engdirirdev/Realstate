@@ -327,3 +327,156 @@ export function validateStrongPassword(raw: string | null | undefined): {
   return { valid: true };
 }
 
+// ─── Booking & Rental Date Validation (No Past Dates, Max 12 Months) ───
+
+function pad2(n: number): string {
+  return String(n).padStart(2, "0");
+}
+
+export function formatCalendarDate(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
+}
+
+/**
+ * Returns today's YYYY-MM-DD in local calendar time (avoids UTC midnight shift).
+ */
+export function getLocalTodayDateString(now: Date = new Date()): string {
+  return formatCalendarDate(now);
+}
+
+/**
+ * Parses a YYYY-MM-DD string, ISO timestamp, or Date into a local midnight Date.
+ */
+export function parseCalendarDate(input: string | Date | null | undefined): Date | null {
+  if (!input) return null;
+  if (typeof input === "string") {
+    const trimmed = input.trim();
+    const match = /^(\d{4})-(\d{2})-(\d{2})(?:$|[T\s])/.exec(trimmed);
+    if (match) {
+      const year = Number(match[1]);
+      const month = Number(match[2]);
+      const day = Number(match[3]);
+      const d = new Date(year, month - 1, day, 0, 0, 0, 0);
+      if (
+        d.getFullYear() !== year ||
+        d.getMonth() !== month - 1 ||
+        d.getDate() !== day
+      ) {
+        return null;
+      }
+      return d;
+    }
+  }
+  const d = new Date(input);
+  if (isNaN(d.getTime())) return null;
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+/**
+ * Adds calendar months while clamping end-of-month (e.g. Feb 29 -> Feb 28 next year).
+ */
+export function addMonthsCalendar(date: Date, months: number): Date {
+  const year = date.getFullYear();
+  const month = date.getMonth() + months;
+  const targetYear = year + Math.floor(month / 12);
+  const targetMonth = ((month % 12) + 12) % 12;
+  const maxDayInMonth = new Date(targetYear, targetMonth + 1, 0).getDate();
+  const clampedDay = Math.min(date.getDate(), maxDayInMonth);
+  return new Date(targetYear, targetMonth, clampedDay, 0, 0, 0, 0);
+}
+
+/**
+ * Returns max allowed YYYY-MM-DD (12 months / 1 year from `fromInput` or today).
+ */
+export function getMaxOneYearDateString(fromInput?: string | Date | null): string {
+  const base = parseCalendarDate(fromInput) || parseCalendarDate(getLocalTodayDateString())!;
+  return formatCalendarDate(addMonthsCalendar(base, 12));
+}
+
+/**
+ * Returns next day's YYYY-MM-DD (minimum valid check-out date after check-in).
+ */
+export function getNextDayDateString(fromInput?: string | Date | null): string {
+  const base = parseCalendarDate(fromInput) || parseCalendarDate(getLocalTodayDateString())!;
+  const next = new Date(base);
+  next.setDate(next.getDate() + 1);
+  return formatCalendarDate(next);
+}
+
+/**
+ * Validates customer & manager booking/rental dates:
+ * 1. Start date cannot be before today (e.g. yesterday is rejected).
+ * 2. Start date cannot be more than 12 months (1 year) in advance.
+ * 3. When end date is provided/required:
+ *    - End date must be strictly after start date.
+ *    - Duration cannot exceed 12 months (1 year).
+ */
+export function validateBookingDates(
+  startInput: string | Date | null | undefined,
+  endInput?: string | Date | null,
+  options: { requireEndDate?: boolean; maxMonths?: number } = {}
+): { valid: boolean; startDate?: Date; endDate?: Date; error?: string } {
+  const maxMonths = options.maxMonths ?? 12;
+  const today = parseCalendarDate(getLocalTodayDateString())!;
+  const start = parseCalendarDate(startInput);
+
+  if (!start) {
+    return {
+      valid: false,
+      error: "Please select a valid check-in / start date.",
+    };
+  }
+
+  if (start < today) {
+    return {
+      valid: false,
+      error: "Start date cannot be in the past (before today).",
+    };
+  }
+
+  const maxAdvanceStart = addMonthsCalendar(today, maxMonths);
+  if (start > maxAdvanceStart) {
+    return {
+      valid: false,
+      error: `Booking start date cannot be more than ${maxMonths} months (1 year) from today.`,
+    };
+  }
+
+  if (options.requireEndDate && !endInput) {
+    return {
+      valid: false,
+      error: "Please select a valid check-out / end date.",
+    };
+  }
+
+  if (endInput !== undefined && endInput !== null && endInput !== "") {
+    const end = parseCalendarDate(endInput);
+    if (!end) {
+      return {
+        valid: false,
+        error: "Please select a valid check-out / end date.",
+      };
+    }
+
+    if (end <= start) {
+      return {
+        valid: false,
+        error: "Check-out / end date must be after the start date.",
+      };
+    }
+
+    const maxEnd = addMonthsCalendar(start, maxMonths);
+    if (end > maxEnd) {
+      return {
+        valid: false,
+        error: `Rental / booking duration cannot exceed ${maxMonths} months (1 year).`,
+      };
+    }
+
+    return { valid: true, startDate: start, endDate: end };
+  }
+
+  return { valid: true, startDate: start };
+}
+

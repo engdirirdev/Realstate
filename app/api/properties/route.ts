@@ -9,6 +9,7 @@ import {
 } from "@/lib/ai/nlu/location-resolver";
 import { cachedDbQuery, invalidatePropertyCache } from "@/lib/cache";
 import { cachedJsonResponse, CACHE_PROFILES } from "@/lib/api-cache";
+import { syncRentalLifecycle } from "@/lib/transactions";
 
 // Selective fields for fast response times and lower payload size
 const PROPERTY_CARD_SELECT = {
@@ -45,6 +46,7 @@ const PROPERTY_CARD_SELECT = {
 // GET: Fetch properties for manager or public list with high-performance filters
 export async function GET(request: NextRequest) {
   try {
+    await syncRentalLifecycle();
     const user = await getAuthenticatedUser();
     const { searchParams } = new URL(request.url);
     const mode = searchParams.get("mode");

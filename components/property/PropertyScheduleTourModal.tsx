@@ -28,7 +28,13 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "@/hooks/use-toast";
 import { SomaliPhoneInput } from "@/components/ui/SomaliPhoneInput";
-import { validateEmailFormat, validateSomaliPhone } from "@/lib/validation";
+import {
+  validateEmailFormat,
+  validateSomaliPhone,
+  getLocalTodayDateString,
+  getMaxOneYearDateString,
+  validateBookingDates,
+} from "@/lib/validation";
 
 interface PropertyScheduleTourModalProps {
   propertyId: string;
@@ -55,11 +61,13 @@ export default function PropertyScheduleTourModal({
   const [name, setName] = useState(session?.user?.name || "");
   const [email, setEmail] = useState(session?.user?.email || "");
   const [phone, setPhone] = useState("");
+  const todayStr = getLocalTodayDateString();
+  const maxTourDateStr = getMaxOneYearDateString(todayStr);
   const [preferredDate, setPreferredDate] = useState(() => {
     // Tomorrow by default
     const d = new Date();
     d.setDate(d.getDate() + 1);
-    return d.toISOString().split("T")[0];
+    return getLocalTodayDateString(d);
   });
   const [preferredTime, setPreferredTime] = useState("10:00 AM");
   const [notes, setNotes] = useState("");
@@ -90,6 +98,16 @@ export default function PropertyScheduleTourModal({
       toast({
         title: "Missing Information",
         description: "Please provide your name, phone number, and preferred date.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const dateCheck = validateBookingDates(preferredDate, null, { requireEndDate: false });
+    if (!dateCheck.valid) {
+      toast({
+        title: "Invalid Booking Date",
+        description: dateCheck.error || "Please choose a date from today up to 12 months ahead.",
         variant: "destructive",
       });
       return;
@@ -331,7 +349,8 @@ export default function PropertyScheduleTourModal({
                   <Input
                     type="date"
                     value={preferredDate}
-                    min={new Date().toISOString().split("T")[0]}
+                    min={todayStr}
+                    max={maxTourDateStr}
                     onChange={(e) => setPreferredDate(e.target.value)}
                     className="h-10 rounded-xl bg-white border-[#E8E1D4] text-xs font-medium text-[#07111F] focus:border-[#C89B3C]"
                     required

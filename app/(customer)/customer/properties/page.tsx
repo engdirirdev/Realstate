@@ -1,4 +1,4 @@
-export const revalidate = 30;
+export const dynamic = "force-dynamic";
 // ================================================================
 // PAGE NAME  : Customer Portal — Browse Properties
 // ROUTE      : /customer/properties
@@ -14,6 +14,7 @@ import Link from "next/link";
 import { Building2, Sparkles } from "lucide-react";
 import PropertyCard from "@/components/PropertyCard";
 import CustomerPropertiesFilterForm from "@/components/customer/CustomerPropertiesFilterForm";
+import { syncRentalLifecycle } from "@/lib/transactions";
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
@@ -40,6 +41,7 @@ export default async function CustomerPropertiesPage({
 }) {
   const session = await auth();
   if (!session?.user?.id) redirect("/login");
+  await syncRentalLifecycle();
 
   const params = await searchParams;
   const q = typeof params.q === "string" ? params.q.trim() : "";

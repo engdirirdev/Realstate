@@ -15,6 +15,7 @@ import OpenAIChatButton from "@/components/OpenAIChatButton";
 import type { Metadata } from "next";
 import { cachedDbQuery } from "@/lib/cache";
 import { ABUDWAK_VILLAGES, SYSTEM_LOCATION_LABEL } from "@/lib/abudwak-locations";
+import { syncRentalLifecycle } from "@/lib/transactions";
 
 export const metadata: Metadata = {
   title: "Kiro-Maal Real Estate | Abudwak, Galmudug Properties & AI Valuation",
@@ -41,6 +42,7 @@ export const dynamic = "force-dynamic";
 
 async function getHomeData() {
   try {
+    await syncRentalLifecycle();
     return await cachedDbQuery(
       ["home", "featured-data-abudwak-v2"],
       async () => {

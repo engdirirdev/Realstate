@@ -6,6 +6,7 @@ import {
   verifyRealEmailServer,
   validateSomaliPhone,
   validateStrongPassword,
+  validateUsernameFormat,
   assertUniqueUserIdentity,
 } from "@/lib/server/identity-validation";
 
@@ -34,6 +35,7 @@ export async function GET(req: NextRequest) {
     if (query) {
       where.OR = [
         { name: { contains: query } },
+        { username: { contains: query } },
         { email: { contains: query } },
         { phone: { contains: query } },
       ];
@@ -51,6 +53,7 @@ export async function GET(req: NextRequest) {
         select: {
           id: true,
           name: true,
+          username: true,
           email: true,
           phone: true,
           role: true,
@@ -96,10 +99,15 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { name, email, phone, password } = body;
+    const { name, username, email, phone, password } = body;
 
     if (!name || typeof name !== "string" || !name.trim()) {
       return NextResponse.json({ success: false, error: "Customer full name is required." }, { status: 400 });
+    }
+
+    const usernameCheck = validateUsernameFormat(username);
+    if (!usernameCheck.valid) {
+      return NextResponse.json({ success: false, error: usernameCheck.error }, { status: 400 });
     }
 
     if (!email || typeof email !== "string" || !email.trim()) {
@@ -120,8 +128,9 @@ export async function POST(req: NextRequest) {
 
     const trimmedEmail = emailCheck.normalized;
 
-    // 3. Enforce global cross-portal uniqueness for email & phone
+    // 3. Enforce global cross-portal uniqueness for username, email & phone across ALL roles
     const uniqueCheck = await assertUniqueUserIdentity({
+      username: usernameCheck.normalized,
       email: trimmedEmail,
       phone: phoneCheck.normalized,
     });
@@ -147,6 +156,7 @@ export async function POST(req: NextRequest) {
     const newCustomer = await prisma.user.create({
       data: {
         name: name.trim(),
+        username: usernameCheck.normalized,
         email: trimmedEmail,
         phone: phoneCheck.normalized,
         password: hashedPassword,
@@ -159,6 +169,7 @@ export async function POST(req: NextRequest) {
       select: {
         id: true,
         name: true,
+        username: true,
         email: true,
         phone: true,
         role: true,

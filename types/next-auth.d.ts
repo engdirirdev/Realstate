@@ -7,6 +7,7 @@ declare module "next-auth" {
     user: {
       id: string;
       name?: string | null;
+      username?: string | null;
       email?: string | null;
       image?: string | null;
       role: Role | string;
@@ -18,6 +19,7 @@ declare module "next-auth" {
   interface User {
     id: string;
     name?: string | null;
+    username?: string | null;
     email?: string | null;
     image?: string | null;
     role: Role | string;
@@ -29,6 +31,7 @@ declare module "next-auth" {
 declare module "next-auth/jwt" {
   interface JWT {
     id: string;
+    username?: string | null;
     role: Role | string;
     isActive?: boolean;
     lastValidated?: number;

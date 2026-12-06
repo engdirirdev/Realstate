@@ -143,6 +143,7 @@ async function main() {
   const admin = await prisma.user.create({
     data: {
       name: "Cabdullahi Axmed",
+      username: "admin_cabdullahi",
       email: "admin@realestate.so",
       phone: "+252615000001",
       password: adminPassword,
@@ -159,6 +160,7 @@ async function main() {
   const manager = await prisma.user.create({
     data: {
       name: "Jaamac Maxamed",
+      username: "manager_jaamac",
       email: "manager@realestate.so",
       phone: "+252615000002",
       password: managerPassword,
@@ -175,6 +177,7 @@ async function main() {
   const customer = await prisma.user.create({
     data: {
       name: "Aamina Xasan",
+      username: "customer_aamina",
       email: "customer@realestate.so",
       phone: "+252615000003",
       password: customerPassword,

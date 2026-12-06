@@ -23,12 +23,19 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { SomaliPhoneInput } from "@/components/ui/SomaliPhoneInput";
-import { validateEmailFormat, validateSomaliPhone, validateStrongPassword } from "@/lib/validation";
+import {
+  USERNAME_RULES_TEXT,
+  validateEmailFormat,
+  validateSomaliPhone,
+  validateStrongPassword,
+  validateUsernameFormat,
+} from "@/lib/validation";
 import { toast } from "@/hooks/use-toast";
 
 export interface UserItem {
   id: string;
   name: string | null;
+  username: string;
   email: string;
   phone: string | null;
   role: "ADMIN" | "USER" | "CUSTOMER";
@@ -73,7 +80,7 @@ const UserTableRow = memo(function UserTableRow({
           </div>
           <div className="min-w-0">
             <p className="font-semibold text-[#07111F] truncate">{user.name || "Unnamed User"}</p>
-            <p className="text-[10px] text-[#6B7280] font-mono truncate">ID: {user.id.slice(0, 10)}...</p>
+            <p className="text-[11px] text-[#A97918] font-mono truncate">@{user.username}</p>
           </div>
         </div>
       </td>
@@ -214,6 +221,7 @@ function UsersDirectoryContent({ initialUsers = [] }: { initialUsers?: UserItem[
   const [savingEdit, setSavingEdit] = useState(false);
   const [editForm, setEditForm] = useState({
     name: "",
+    username: "",
     email: "",
     phone: "",
     role: "USER" as "ADMIN" | "USER" | "CUSTOMER",
@@ -223,6 +231,7 @@ function UsersDirectoryContent({ initialUsers = [] }: { initialUsers?: UserItem[
 
   const [form, setForm] = useState({
     name: "",
+    username: "",
     email: "",
     phone: "",
     password: "",
@@ -276,8 +285,13 @@ function UsersDirectoryContent({ initialUsers = [] }: { initialUsers?: UserItem[
 
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.name || !form.email || !form.password) {
-      toast({ title: "Missing fields", description: "Name, email, and password are required.", variant: "destructive" });
+    if (!form.name || !form.username || !form.email || !form.password) {
+      toast({ title: "Missing fields", description: "Full name, username, email, and password are required.", variant: "destructive" });
+      return;
+    }
+    const usernameCheck = validateUsernameFormat(form.username);
+    if (!usernameCheck.valid) {
+      toast({ title: "Invalid Username", description: usernameCheck.error, variant: "destructive" });
       return;
     }
     const emailCheck = validateEmailFormat(form.email);
@@ -309,7 +323,7 @@ function UsersDirectoryContent({ initialUsers = [] }: { initialUsers?: UserItem[
       }
       toast({ title: "Success! 🎉", description: form.role === "CUSTOMER" ? "New customer added." : `Created new ${form.role === "USER" ? "MANAGER" : form.role} account.` });
       setModalOpen(false);
-      setForm({ name: "", email: "", phone: "", password: "", role: isCustomerView ? "CUSTOMER" : "USER" });
+      setForm({ name: "", username: "", email: "", phone: "", password: "", role: isCustomerView ? "CUSTOMER" : "USER" });
       fetchUsers();
     } catch {
       toast({ title: "Error", description: "Failed to create account.", variant: "destructive" });
@@ -341,6 +355,7 @@ function UsersDirectoryContent({ initialUsers = [] }: { initialUsers?: UserItem[
     setEditingUser(user);
     setEditForm({
       name: user.name || "",
+      username: user.username || "",
       email: user.email || "",
       phone: user.phone || "",
       role: user.role,
@@ -354,8 +369,14 @@ function UsersDirectoryContent({ initialUsers = [] }: { initialUsers?: UserItem[
     e.preventDefault();
     if (!editingUser) return;
 
-    if (!editForm.name.trim() || !editForm.email.trim()) {
-      toast({ title: "Missing fields", description: "Full name and email are required.", variant: "destructive" });
+    if (!editForm.name.trim() || !editForm.username.trim() || !editForm.email.trim()) {
+      toast({ title: "Missing fields", description: "Full name, username, and email are required.", variant: "destructive" });
+      return;
+    }
+
+    const usernameCheck = validateUsernameFormat(editForm.username);
+    if (!usernameCheck.valid) {
+      toast({ title: "Invalid Username", description: usernameCheck.error, variant: "destructive" });
       return;
     }
 
@@ -388,6 +409,7 @@ function UsersDirectoryContent({ initialUsers = [] }: { initialUsers?: UserItem[
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: editForm.name.trim(),
+          username: usernameCheck.normalized,
           email: editForm.email.trim().toLowerCase(),
           phone: editForm.phone,
           role: editForm.role,
@@ -411,6 +433,7 @@ function UsersDirectoryContent({ initialUsers = [] }: { initialUsers?: UserItem[
             ? {
                 ...u,
                 name: data.user.name,
+                username: data.user.username,
                 email: data.user.email,
                 phone: data.user.phone,
                 role: data.user.role,
@@ -475,7 +498,7 @@ function UsersDirectoryContent({ initialUsers = [] }: { initialUsers?: UserItem[
 
         <Button
           onClick={() => {
-            setForm({ name: "", email: "", phone: "", password: "", role: isCustomerView ? "CUSTOMER" : activeTab === "ADMIN" ? "ADMIN" : "USER" });
+            setForm({ name: "", username: "", email: "", phone: "", password: "", role: isCustomerView ? "CUSTOMER" : activeTab === "ADMIN" ? "ADMIN" : "USER" });
             setModalOpen(true);
           }}
           className="bg-gradient-to-r from-[#C89B3C] via-[#D9B45B] to-[#C89B3C] text-[#07111F] hover:brightness-105 gap-2 shadow-sm rounded-xl font-bold self-start sm:self-auto border-0"
@@ -518,7 +541,7 @@ function UsersDirectoryContent({ initialUsers = [] }: { initialUsers?: UserItem[
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search by name, email, or phone..."
+            placeholder="Search by name, username, email, or phone..."
             className="pl-10 h-10 border-[#E8E1D4] rounded-xl text-xs sm:text-sm bg-white text-[#07111F] focus:border-[#C89B3C] focus:ring-1 focus:ring-[#C89B3C]"
           />
         </div>
@@ -633,6 +656,22 @@ function UsersDirectoryContent({ initialUsers = [] }: { initialUsers?: UserItem[
             </div>
 
             <div className="space-y-1.5">
+              <Label className="text-xs font-bold uppercase tracking-wider text-[#07111F]">Username</Label>
+              <Input
+                value={form.username}
+                onChange={(e) => setForm((p) => ({ ...p, username: e.target.value.replace(/\s+/g, "").toLowerCase() }))}
+                placeholder="e.g. mohamed_ali"
+                maxLength={30}
+                className="h-10 border-[#E8E1D4] bg-white rounded-xl text-sm focus:border-[#C89B3C] focus:ring-1 focus:ring-[#C89B3C]"
+                required
+                autoComplete="username"
+              />
+              <p className="text-[11px] text-[#6B7280]">
+                {USERNAME_RULES_TEXT}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
               <Label className="text-xs font-bold uppercase tracking-wider text-[#07111F]">Email Address</Label>
               <Input
                 type="email"
@@ -737,6 +776,21 @@ function UsersDirectoryContent({ initialUsers = [] }: { initialUsers?: UserItem[
                 className="h-10 border-[#E8E1D4] bg-white rounded-xl text-sm focus:border-[#C89B3C]"
                 required
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold uppercase tracking-wider text-[#07111F]">Username</Label>
+              <Input
+                value={editForm.username}
+                onChange={(e) => setEditForm((p) => ({ ...p, username: e.target.value.replace(/\s+/g, "").toLowerCase() }))}
+                placeholder="e.g. mohamed_ali"
+                maxLength={30}
+                className="h-10 border-[#E8E1D4] bg-white rounded-xl text-sm focus:border-[#C89B3C]"
+                required
+              />
+              <p className="text-[11px] text-[#6B7280]">
+                {USERNAME_RULES_TEXT}
+              </p>
             </div>
 
             <div className="space-y-1.5">

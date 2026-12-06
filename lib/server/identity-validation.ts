@@ -12,6 +12,7 @@ import {
   validateEmailFormat,
   validateSomaliPhone,
   validateStrongPassword,
+  validateUsernameFormat,
 } from "@/lib/validation";
 
 const DNS_TIMEOUT_MS = 4500;
@@ -200,15 +201,36 @@ export async function verifyRealEmailServer(rawEmail: string | null | undefined)
 }
 
 /**
- * Enforces global uniqueness of email AND phone across the entire system
+ * Enforces global uniqueness of username, email AND phone across the entire system
  * (ADMIN, USER/Manager, and CUSTOMER portals).
  */
 export async function assertUniqueUserIdentity(params: {
+  username?: string | null;
   email?: string | null;
   phone?: string | null;
   excludeUserId?: string;
-}): Promise<{ ok: true } | { ok: false; field: "email" | "phone"; error: string }> {
-  const { email, phone, excludeUserId } = params;
+}): Promise<{ ok: true } | { ok: false; field: "username" | "email" | "phone"; error: string }> {
+  const { username, email, phone, excludeUserId } = params;
+
+  // 0. Global Username Uniqueness across ALL roles (CUSTOMER, USER/Manager, ADMIN)
+  if (username) {
+    const cleanUsername = username.trim().toLowerCase();
+    const existingByUsername = await prisma.user.findFirst({
+      where: {
+        username: cleanUsername,
+        ...(excludeUserId ? { NOT: { id: excludeUserId } } : {}),
+      },
+      select: { id: true, role: true },
+    });
+
+    if (existingByUsername) {
+      return {
+        ok: false,
+        field: "username",
+        error: `Username "${cleanUsername}" is already taken. Every customer, manager, and admin must have a unique username.`,
+      };
+    }
+  }
 
   // 1. Global Email Uniqueness
   if (email) {
@@ -263,5 +285,5 @@ export async function assertUniqueUserIdentity(params: {
   return { ok: true };
 }
 
-export { validateSomaliPhone, validateStrongPassword };
+export { validateSomaliPhone, validateStrongPassword, validateUsernameFormat };
 

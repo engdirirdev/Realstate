@@ -6,10 +6,11 @@ import {
   verifyRealEmailServer,
   validateSomaliPhone,
   validateStrongPassword,
+  validateUsernameFormat,
   assertUniqueUserIdentity,
 } from "@/lib/server/identity-validation";
 
-// POST: Admin creates a new User or Admin account
+// POST: Admin creates a new User/Manager, Customer, or Admin account
 export async function POST(request: NextRequest) {
   try {
     const session = await auth();
@@ -18,10 +19,15 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json();
-    const { name, email, password, phone, role } = body;
+    const { name, username, email, password, phone, role } = body;
 
-    if (!name || !email || !password) {
-      return NextResponse.json({ success: false, error: "Name, email, and password are required." }, { status: 400 });
+    if (!name || !username || !email || !password) {
+      return NextResponse.json({ success: false, error: "Name, username, email, and password are required." }, { status: 400 });
+    }
+
+    const usernameCheck = validateUsernameFormat(username);
+    if (!usernameCheck.valid) {
+      return NextResponse.json({ success: false, error: usernameCheck.error }, { status: 400 });
     }
 
     const pwdCheck = validateStrongPassword(password);
@@ -43,8 +49,9 @@ export async function POST(request: NextRequest) {
 
     const assignedRole = role === "ADMIN" ? "ADMIN" : role === "CUSTOMER" ? "CUSTOMER" : "USER";
 
-    // 3. Enforce global cross-portal uniqueness for email & phone
+    // 3. Enforce global cross-portal uniqueness for username, email & phone across ALL roles
     const uniqueCheck = await assertUniqueUserIdentity({
+      username: usernameCheck.normalized,
       email: emailCheck.normalized,
       phone: phoneCheck.normalized,
     });
@@ -57,6 +64,7 @@ export async function POST(request: NextRequest) {
     const newUser = await prisma.user.create({
       data: {
         name: name.trim(),
+        username: usernameCheck.normalized,
         email: emailCheck.normalized,
         password: hashedPassword,
         phone: phoneCheck.normalized,
@@ -68,7 +76,13 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      user: { id: newUser.id, name: newUser.name, email: newUser.email, role: newUser.role },
+      user: {
+        id: newUser.id,
+        name: newUser.name,
+        username: newUser.username,
+        email: newUser.email,
+        role: newUser.role,
+      },
     });
   } catch (error) {
     console.error("[POST /api/admin/users]", error);

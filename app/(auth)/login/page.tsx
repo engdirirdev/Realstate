@@ -35,7 +35,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SomaliPhoneInput } from "@/components/ui/SomaliPhoneInput";
-import { validateEmailFormat, validateSomaliPhone, validateStrongPassword } from "@/lib/validation";
+import {
+  USERNAME_RULES_TEXT,
+  validateEmailFormat,
+  validateSomaliPhone,
+  validateStrongPassword,
+  validateUsernameFormat,
+} from "@/lib/validation";
 import { toast } from "@/hooks/use-toast";
 
 interface AuthPageProps {
@@ -134,7 +140,7 @@ function AuthContent({ initialTab = "login" }: AuthPageProps) {
 
       if (result?.error) {
         const errKey = (result.error || (result as any).code || "").toLowerCase();
-        let description = "Invalid email or password.";
+        let description = "Invalid username/email or password.";
         if (errKey.includes("deactivated")) {
           description = "This account has been deactivated. Please contact support.";
         } else if (errKey.includes("attempts") || errKey.includes("rate")) {
@@ -191,6 +197,15 @@ function AuthContent({ initialTab = "login" }: AuthPageProps) {
       });
       return;
     }
+    const usernameCheck = validateUsernameFormat(registerForm.username);
+    if (!usernameCheck.valid) {
+      toast({
+        title: "Invalid username",
+        description: usernameCheck.error,
+        variant: "destructive",
+      });
+      return;
+    }
     const pwdCheck = validateStrongPassword(registerForm.password);
     if (!pwdCheck.valid) {
       toast({
@@ -235,9 +250,9 @@ function AuthContent({ initialTab = "login" }: AuthPageProps) {
         return;
       }
 
-      // Automatically sign in upon registration
+      // Automatically sign in upon registration using the unique username
       await signIn("credentials", {
-        email: registerForm.email.trim().toLowerCase(),
+        email: usernameCheck.normalized,
         password: registerForm.password,
         redirect: false,
       });
@@ -591,28 +606,28 @@ function AuthContent({ initialTab = "login" }: AuthPageProps) {
             {tab === "login" && (
               <div>
                 <form onSubmit={handleLoginSubmit} className="space-y-2.5">
-                  {/* Email field */}
+                  {/* Email or Username field */}
                   <div className="space-y-0.5">
                     <Label
                       htmlFor="login-email"
                       className="text-[11px] font-bold text-[#07111F]"
                     >
-                      Email Address
+                      Email or Username
                     </Label>
                     <div className="relative">
-                      <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#A97918]" />
+                      <AtSign className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#A97918]" />
                       <Input
                         id="login-email"
                         name="email"
-                        type="email"
+                        type="text"
                         value={loginForm.email}
                         onChange={(e) =>
                           setLoginForm((p) => ({ ...p, email: e.target.value }))
                         }
-                        placeholder="you@example.com"
+                        placeholder="you@example.com or your_username"
                         className="pl-9 h-9 bg-white border-[#E8E1D4] text-[#07111F] placeholder:text-[#9CA3AF] focus:border-[#C89B3C] focus:ring-2 focus:ring-[#C89B3C]/20 rounded-xl text-xs transition-all"
                         required
-                        autoComplete="email"
+                        autoComplete="username"
                       />
                     </div>
                   </div>
@@ -739,7 +754,8 @@ function AuthContent({ initialTab = "login" }: AuthPageProps) {
                       htmlFor="register-username"
                       className="text-[11px] font-bold text-[#07111F]"
                     >
-                      Username <span className="text-[#991B1B]">*</span>
+                      Username <span className="text-[#991B1B]">*</span>{" "}
+                      <span className="text-[#6B7280] font-normal text-[10px]">(3–30: a–z, 0–9, _)</span>
                     </Label>
                     <div className="relative">
                       <AtSign className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[#A97918]" />
@@ -750,15 +766,19 @@ function AuthContent({ initialTab = "login" }: AuthPageProps) {
                         onChange={(e) =>
                           setRegisterForm((p) => ({
                             ...p,
-                            username: e.target.value.replace(/\s+/g, ""),
+                            username: e.target.value.replace(/\s+/g, "").toLowerCase(),
                           }))
                         }
                         placeholder="ahmed_hassan"
+                        maxLength={30}
                         className="pl-9 h-8.5 bg-white border-[#E8E1D4] text-[#07111F] placeholder:text-[#9CA3AF] focus:border-[#C89B3C] focus:ring-2 focus:ring-[#C89B3C]/20 rounded-xl text-xs transition-all"
                         required
                         autoComplete="username"
                       />
                     </div>
+                    <p className="text-[10px] text-[#6B7280] leading-tight">
+                      {USERNAME_RULES_TEXT}
+                    </p>
                   </div>
 
                   {/* Email Address */}

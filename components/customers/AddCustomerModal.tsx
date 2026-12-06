@@ -17,6 +17,7 @@ import {
   Mail,
   Phone,
   User,
+  AtSign,
   Lock,
   Eye,
   EyeOff,
@@ -26,11 +27,18 @@ import {
 } from "lucide-react";
 import { toast } from "@/hooks/use-toast";
 import { SomaliPhoneInput } from "@/components/ui/SomaliPhoneInput";
-import { validateEmailFormat, validateSomaliPhone, validateStrongPassword } from "@/lib/validation";
+import {
+  USERNAME_RULES_TEXT,
+  validateEmailFormat,
+  validateSomaliPhone,
+  validateStrongPassword,
+  validateUsernameFormat,
+} from "@/lib/validation";
 
 export interface CustomerCreatedData {
   id: string;
   name: string;
+  username: string;
   email: string;
   phone?: string | null;
   role: string;
@@ -50,6 +58,7 @@ export function AddCustomerModal({
   onCustomerCreated,
 }: AddCustomerModalProps) {
   const [name, setName] = useState("");
+  const [username, setUsername] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
@@ -58,6 +67,7 @@ export function AddCustomerModal({
 
   const resetForm = () => {
     setName("");
+    setUsername("");
     setEmail("");
     setPhone("");
     setPassword("");
@@ -82,6 +92,16 @@ export function AddCustomerModal({
       toast({
         title: "Name Required",
         description: "Please enter the customer's full name.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    const usernameCheck = validateUsernameFormat(username);
+    if (!usernameCheck.valid) {
+      toast({
+        title: "Invalid Username",
+        description: usernameCheck.error,
         variant: "destructive",
       });
       return;
@@ -127,6 +147,7 @@ export function AddCustomerModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: name.trim(),
+          username: usernameCheck.normalized,
           email: email.trim(),
           phone: phone.trim() || undefined,
           password: password.trim() || undefined,
@@ -207,6 +228,26 @@ export function AddCustomerModal({
               onChange={(e) => setName(e.target.value)}
               className="bg-white border-[#E8E1D4] rounded-xl text-xs h-10 text-[#07111F] placeholder:text-[#9CA3AF] focus:border-[#C89B3C] focus:ring-[#C89B3C]"
             />
+          </div>
+
+          {/* Username */}
+          <div className="space-y-1.5">
+            <Label className="text-xs font-bold text-[#07111F] flex items-center gap-1.5">
+              <AtSign className="h-3.5 w-3.5 text-[#C89B3C]" />
+              Username *
+            </Label>
+            <Input
+              type="text"
+              required
+              placeholder="e.g. aamina_hassan"
+              maxLength={30}
+              value={username}
+              onChange={(e) => setUsername(e.target.value.replace(/\s+/g, "").toLowerCase())}
+              className="bg-white border-[#E8E1D4] rounded-xl text-xs h-10 text-[#07111F] placeholder:text-[#9CA3AF] focus:border-[#C89B3C] focus:ring-[#C89B3C]"
+            />
+            <p className="text-[11px] text-[#6B7280] leading-tight">
+              {USERNAME_RULES_TEXT}
+            </p>
           </div>
 
           {/* Email Address */}

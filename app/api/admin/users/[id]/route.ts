@@ -6,6 +6,7 @@ import {
   verifyRealEmailServer,
   validateSomaliPhone,
   validateStrongPassword,
+  validateUsernameFormat,
   assertUniqueUserIdentity,
 } from "@/lib/server/identity-validation";
 
@@ -92,7 +93,7 @@ export async function PATCH(request: NextRequest, { params }: Props) {
     }
 
     const body = await request.json();
-    const { name, email, phone, role, isActive, password } = body;
+    const { name, username, email, phone, role, isActive, password } = body;
 
     const updateData: any = {};
 
@@ -102,6 +103,23 @@ export async function PATCH(request: NextRequest, { params }: Props) {
         return NextResponse.json({ success: false, error: "Full name must be at least 2 characters." }, { status: 400 });
       }
       updateData.name = cleanName;
+    }
+
+    if (username !== undefined) {
+      const usernameCheck = validateUsernameFormat(String(username));
+      if (!usernameCheck.valid) {
+        return NextResponse.json({ success: false, error: usernameCheck.error }, { status: 400 });
+      }
+      if (usernameCheck.normalized !== existingUser.username.toLowerCase()) {
+        const uniqueCheck = await assertUniqueUserIdentity({
+          username: usernameCheck.normalized,
+          excludeUserId: id,
+        });
+        if (!uniqueCheck.ok) {
+          return NextResponse.json({ success: false, error: uniqueCheck.error }, { status: 409 });
+        }
+        updateData.username = usernameCheck.normalized;
+      }
     }
 
     if (email !== undefined) {
@@ -161,6 +179,7 @@ export async function PATCH(request: NextRequest, { params }: Props) {
       select: {
         id: true,
         name: true,
+        username: true,
         email: true,
         phone: true,
         role: true,

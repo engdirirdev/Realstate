@@ -28,7 +28,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SomaliPhoneInput } from "@/components/ui/SomaliPhoneInput";
-import { validateSomaliPhone, validateStrongPassword } from "@/lib/validation";
+import {
+  USERNAME_RULES_TEXT,
+  validateSomaliPhone,
+  validateStrongPassword,
+  validateUsernameFormat,
+} from "@/lib/validation";
 import { toast } from "@/hooks/use-toast";
 import { usePortalLanguage, PortalLanguage } from "@/lib/customer-i18n";
 
@@ -162,6 +167,16 @@ export default function CustomerProfilePage() {
       }
     }
 
+    const usernameCheck = validateUsernameFormat(profile.username);
+    if (!usernameCheck.valid) {
+      toast({
+        title: isSo ? "Magaca Isticmaalaha Waa Khalad" : "Invalid Username",
+        description: usernameCheck.error,
+        variant: "destructive",
+      });
+      return;
+    }
+
     const phoneCheck = validateSomaliPhone(profile.phone, { required: false });
     if (!phoneCheck.valid) {
       toast({
@@ -174,19 +189,13 @@ export default function CustomerProfilePage() {
 
     setSaving(true);
     try {
-      const domain = profile.email.includes("@") ? profile.email.split("@")[1] : "gmail.com";
-      const finalEmail =
-        profile.username && !profile.username.includes("@")
-          ? `${profile.username.trim()}@${domain}`
-          : profile.email.trim();
-
       const profileRes = await fetch("/api/user/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: profile.name,
-          email: finalEmail,
-          username: profile.username,
+          email: profile.email.trim().toLowerCase(),
+          username: usernameCheck.normalized,
           phone: profile.phone,
           image: profile.image,
           currentPassword: passwords.currentPassword || undefined,
@@ -366,20 +375,20 @@ export default function CustomerProfilePage() {
                 <Input
                   value={profile.username}
                   onChange={(e) => {
-                    const val = e.target.value.replace(/\s+/g, "");
-                    const domain = profile.email.includes("@")
-                      ? profile.email.split("@")[1]
-                      : "gmail.com";
+                    const val = e.target.value.replace(/\s+/g, "").toLowerCase();
                     setProfile({
                       ...profile,
                       username: val,
-                      email: val.includes("@") ? val : `${val}@${domain}`,
                     });
                   }}
                   placeholder="username"
+                  maxLength={30}
                   required
                   className="bg-white border-[#E8E1D4] text-[#07111F] rounded-xl h-10"
                 />
+                <p className="text-[11px] text-[#6B7280] leading-tight">
+                  {USERNAME_RULES_TEXT}
+                </p>
               </div>
 
               <div className="space-y-1.5">
@@ -391,11 +400,9 @@ export default function CustomerProfilePage() {
                   type="email"
                   value={profile.email}
                   onChange={(e) => {
-                    const emailVal = e.target.value;
                     setProfile({
                       ...profile,
-                      email: emailVal,
-                      username: emailVal.includes("@") ? emailVal.split("@")[0] : profile.username,
+                      email: e.target.value,
                     });
                   }}
                   placeholder="name@example.com"

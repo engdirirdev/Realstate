@@ -6,6 +6,7 @@ import {
   verifyRealEmailServer,
   validateSomaliPhone,
   validateStrongPassword,
+  validateUsernameFormat,
   assertUniqueUserIdentity,
 } from "@/lib/server/identity-validation";
 
@@ -20,8 +21,13 @@ export async function POST(request: NextRequest) {
     const body = await request.json();
     const { name, username, email, password, phone } = body;
 
-    if (!name || !email || !password) {
+    if (!name || !username || !email || !password) {
       return NextResponse.json({ success: false, error: "Name, username, email, and password are required." }, { status: 400 });
+    }
+
+    const usernameCheck = validateUsernameFormat(username);
+    if (!usernameCheck.valid) {
+      return NextResponse.json({ success: false, error: usernameCheck.error }, { status: 400 });
     }
 
     const pwdCheck = validateStrongPassword(password);
@@ -44,10 +50,11 @@ export async function POST(request: NextRequest) {
     const cleanEmail = emailCheck.normalized;
     const cleanPhone = phoneCheck.normalized;
     const cleanName = name.trim();
-    const cleanUsername = typeof username === "string" ? username.trim().replace(/\s+/g, "").toLowerCase() : "";
+    const cleanUsername = usernameCheck.normalized;
 
-    // 3. Enforce global cross-portal uniqueness (email & phone)
+    // 3. Enforce global cross-portal uniqueness (username, email & phone across ALL roles)
     const uniqueCheck = await assertUniqueUserIdentity({
+      username: cleanUsername,
       email: cleanEmail,
       phone: cleanPhone,
     });
@@ -60,6 +67,7 @@ export async function POST(request: NextRequest) {
     const user = await prisma.user.create({
       data: {
         name: cleanName,
+        username: cleanUsername,
         email: cleanEmail,
         password: hashedPassword,
         phone: cleanPhone,
@@ -72,7 +80,7 @@ export async function POST(request: NextRequest) {
       user: {
         id: user.id,
         name: user.name,
-        username: cleanUsername || user.email.split("@")[0],
+        username: user.username,
         email: user.email,
         role: user.role,
       },

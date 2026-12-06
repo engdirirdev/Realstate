@@ -29,6 +29,7 @@ export async function GET(request: NextRequest) {
     if (query) {
       where.OR = [
         { name: { contains: query } },
+        { username: { contains: query } },
         { email: { contains: query } },
         { phone: { contains: query } },
       ];
@@ -49,6 +50,7 @@ export async function GET(request: NextRequest) {
         select: {
           id: true,
           name: true,
+          username: true,
           email: true,
           phone: true,
           role: true,

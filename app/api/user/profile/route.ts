@@ -7,6 +7,7 @@ import {
   verifyRealEmailServer,
   validateSomaliPhone,
   validateStrongPassword,
+  validateUsernameFormat,
   assertUniqueUserIdentity,
 } from "@/lib/server/identity-validation";
 
@@ -23,6 +24,7 @@ export async function GET() {
       select: {
         id: true,
         name: true,
+        username: true,
         email: true,
         phone: true,
         image: true,
@@ -41,7 +43,7 @@ export async function GET() {
       user: {
         id: user.id,
         name: user.name,
-        username: user.email.split("@")[0],
+        username: user.username,
         email: user.email,
         phone: user.phone || "",
         image: user.image || "",
@@ -95,7 +97,7 @@ export async function PATCH(request: NextRequest) {
       updateData.name = String(name).trim();
     }
 
-    // Handle email or username update
+    // Handle email update
     if (email !== undefined && String(email).trim()) {
       const targetEmail = String(email).trim().toLowerCase();
       if (targetEmail !== existingUser.email.toLowerCase()) {
@@ -118,22 +120,20 @@ export async function PATCH(request: NextRequest) {
         }
         updateData.email = emailCheck.normalized;
       }
-    } else if (username !== undefined && String(username).trim()) {
-      const rawUser = String(username).trim().toLowerCase();
-      const domain = existingUser.email.includes("@")
-        ? existingUser.email.split("@")[1]
-        : "kiromaal.com";
-      const targetEmail = rawUser.includes("@") ? rawUser : `${rawUser}@${domain}`;
-      if (targetEmail !== existingUser.email.toLowerCase()) {
-        const emailCheck = await verifyRealEmailServer(targetEmail);
-        if (!emailCheck.valid) {
-          return NextResponse.json(
-            { success: false, error: emailCheck.error },
-            { status: 400 }
-          );
-        }
+    }
+
+    // Handle independent unique username update
+    if (username !== undefined && String(username).trim()) {
+      const usernameCheck = validateUsernameFormat(String(username));
+      if (!usernameCheck.valid) {
+        return NextResponse.json(
+          { success: false, error: usernameCheck.error },
+          { status: 400 }
+        );
+      }
+      if (usernameCheck.normalized !== existingUser.username.toLowerCase()) {
         const uniqueCheck = await assertUniqueUserIdentity({
-          email: emailCheck.normalized,
+          username: usernameCheck.normalized,
           excludeUserId: existingUser.id,
         });
         if (!uniqueCheck.ok) {
@@ -142,7 +142,7 @@ export async function PATCH(request: NextRequest) {
             { status: 409 }
           );
         }
-        updateData.email = emailCheck.normalized;
+        updateData.username = usernameCheck.normalized;
       }
     }
 
@@ -201,6 +201,7 @@ export async function PATCH(request: NextRequest) {
       select: {
         id: true,
         name: true,
+        username: true,
         email: true,
         phone: true,
         image: true,
@@ -212,10 +213,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      user: {
-        ...user,
-        username: user.email.split("@")[0],
-      },
+      user,
     });
   } catch (error) {
     console.error("[PATCH /api/user/profile]", error);

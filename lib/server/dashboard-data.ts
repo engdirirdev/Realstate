@@ -261,6 +261,7 @@ export async function getCustomersDashboardData() {
       select: {
         id: true,
         name: true,
+        username: true,
         email: true,
         phone: true,
         role: true,
@@ -283,6 +284,7 @@ export async function getCustomersDashboardData() {
     return rawCustomers.map((c) => ({
       id: c.id,
       name: c.name,
+      username: c.username,
       email: c.email,
       phone: c.phone,
       role: c.role,

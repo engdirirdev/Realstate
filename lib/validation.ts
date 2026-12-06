@@ -273,6 +273,90 @@ export function validateEmailFormat(raw: string | null | undefined): {
   return { valid: true, normalized };
 }
 
+// ─── Username Format & Rules Validation ────────────────────────────
+
+export const USERNAME_RULES_TEXT =
+  "3–30 characters: start with a letter (a–z), use only letters, numbers (0–9), or underscores (_), no spaces.";
+
+const RESERVED_USERNAMES = new Set(["null", "undefined", "anonymous", "system"]);
+
+/**
+ * Validates and normalizes an account username:
+ * - Required across Customer, Manager, and Admin accounts
+ * - 3 to 30 characters
+ * - Must start with a letter (a–z)
+ * - Only lowercase letters (a–z), numbers (0–9), and single underscores (_)
+ * - Cannot end with "_" or contain consecutive "__"
+ */
+export function validateUsernameFormat(raw: string | null | undefined): {
+  valid: boolean;
+  normalized: string;
+  error?: string;
+} {
+  const trimmed = (raw ?? "").trim();
+
+  if (!trimmed) {
+    return {
+      valid: false,
+      normalized: "",
+      error: "Username is required.",
+    };
+  }
+
+  if (/\s/.test(trimmed)) {
+    return {
+      valid: false,
+      normalized: trimmed.toLowerCase(),
+      error: "Username cannot contain spaces.",
+    };
+  }
+
+  const normalized = trimmed.toLowerCase();
+
+  if (!/^[a-z0-9_]+$/.test(normalized)) {
+    return {
+      valid: false,
+      normalized,
+      error:
+        "Username can only contain letters (a–z), numbers (0–9), and underscores (_). No spaces or symbols like @.",
+    };
+  }
+
+  if (!/^[a-z]/.test(normalized)) {
+    return {
+      valid: false,
+      normalized,
+      error: "Username must start with a letter (a–z).",
+    };
+  }
+
+  if (normalized.length < 3 || normalized.length > 30) {
+    return {
+      valid: false,
+      normalized,
+      error: "Username must be between 3 and 30 characters long.",
+    };
+  }
+
+  if (normalized.endsWith("_") || normalized.includes("__")) {
+    return {
+      valid: false,
+      normalized,
+      error: 'Username cannot end with "_" or contain consecutive "__".',
+    };
+  }
+
+  if (RESERVED_USERNAMES.has(normalized)) {
+    return {
+      valid: false,
+      normalized,
+      error: `The username "${normalized}" is reserved. Please choose another username.`,
+    };
+  }
+
+  return { valid: true, normalized };
+}
+
 // ─── Strong Password Validation ────────────────────────────────────
 
 /**

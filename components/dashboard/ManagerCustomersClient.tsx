@@ -26,6 +26,7 @@ import { AddCustomerModal, CustomerCreatedData } from "@/components/customers/Ad
 interface CustomerRecord {
   id: string;
   name: string;
+  username?: string;
   email: string;
   phone?: string | null;
   role: string;
@@ -107,6 +108,7 @@ function ManagerCustomersClient({ initialCustomers }: ManagerCustomersClientProp
       {
         id: newCustomer.id,
         name: newCustomer.name,
+        username: newCustomer.username,
         email: newCustomer.email,
         phone: newCustomer.phone || null,
         role: newCustomer.role,
@@ -318,7 +320,7 @@ function ManagerCustomersClient({ initialCustomers }: ManagerCustomersClientProp
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-[#9CA3AF]" />
             <Input
               type="text"
-              placeholder="Search by name, email, or phone..."
+              placeholder="Search by name, username, email, or phone..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="bg-white border-[#E8E1D4] rounded-2xl pl-10 text-xs h-10 text-[#07111F] placeholder:text-[#9CA3AF] focus:border-[#C89B3C] focus:ring-[#C89B3C]"
@@ -436,8 +438,8 @@ function ManagerCustomersClient({ initialCustomers }: ManagerCustomersClientProp
                               <div className="font-bold text-[#07111F] text-xs group-hover:text-[#A97918] transition-colors">
                                 {c.name}
                               </div>
-                              <span className="text-[10px] text-[#9CA3AF] font-mono">
-                                ID: {c.id.slice(-8)}
+                              <span className="text-[11px] text-[#A97918] font-mono">
+                                @{c.username || c.email.split("@")[0]}
                               </span>
                             </div>
                           </div>
@@ -598,6 +600,9 @@ function ManagerCustomersClient({ initialCustomers }: ManagerCustomersClientProp
                           <div className="font-bold text-[#07111F] text-sm">
                             {c.name}
                           </div>
+                          <span className="text-[11px] text-[#A97918] font-mono block">
+                            @{c.username || c.email.split("@")[0]}
+                          </span>
                           <span className="text-[10px] text-[#9CA3AF] font-mono">
                             Joined {new Date(c.createdAt).toLocaleDateString("en-US")}
                           </span>

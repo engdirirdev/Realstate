@@ -35,19 +35,24 @@ const { handlers, auth: baseAuth, signIn, signOut } = NextAuth({
     CredentialsProvider({
       name: "credentials",
       credentials: {
-        email: { label: "Email", type: "email" },
+        email: { label: "Email or Username", type: "text" },
         password: { label: "Password", type: "password" },
       },
       async authorize(credentials) {
-        if (!credentials?.email || !credentials?.password) {
+        const rawIdentifier =
+          (credentials?.email as string | undefined) ??
+          ((credentials as any)?.username as string | undefined) ??
+          ((credentials as any)?.identifier as string | undefined);
+
+        if (!rawIdentifier || !credentials?.password) {
           throw new InvalidCredentialsError();
         }
 
-        const email = (credentials.email as string).trim().toLowerCase();
+        const identifier = rawIdentifier.trim().toLowerCase();
         const password = credentials.password as string;
 
-        // Rate limiting: 5 failed attempts per 60 seconds per email
-        const rateCheck = checkRateLimit(`auth:login:${email}`, {
+        // Rate limiting: 5 failed attempts per 60 seconds per login identifier
+        const rateCheck = checkRateLimit(`auth:login:${identifier}`, {
           limit: 5,
           windowSeconds: 60,
         });
@@ -56,37 +61,32 @@ const { handlers, auth: baseAuth, signIn, signOut } = NextAuth({
           throw new TooManyAttemptsError();
         }
 
-        let user = await prisma.user.findUnique({
-          where: { email },
-          select: {
-            id: true,
-            email: true,
-            name: true,
-            image: true,
-            role: true,
-            isActive: true,
-            password: true,
-          },
-        });
+        const userSelect = {
+          id: true,
+          email: true,
+          username: true,
+          name: true,
+          image: true,
+          role: true,
+          isActive: true,
+          password: true,
+        } as const;
 
-        // Allow signing in by username prefix if identifier has no '@'
-        if (!user && !email.includes("@")) {
+        let user = identifier.includes("@")
+          ? await prisma.user.findUnique({
+              where: { email: identifier },
+              select: userSelect,
+            })
+          : await prisma.user.findUnique({
+              where: { username: identifier },
+              select: userSelect,
+            });
+
+        // Legacy fallback if email prefix matches without '@'
+        if (!user && !identifier.includes("@")) {
           user = await prisma.user.findFirst({
-            where: {
-              OR: [
-                { email: { startsWith: `${email}@` } },
-                { name: { equals: email } },
-              ],
-            },
-            select: {
-              id: true,
-              email: true,
-              name: true,
-              image: true,
-              role: true,
-              isActive: true,
-              password: true,
-            },
+            where: { email: { startsWith: `${identifier}@` } },
+            select: userSelect,
           });
         }
 
@@ -106,7 +106,7 @@ const { handlers, auth: baseAuth, signIn, signOut } = NextAuth({
           throw new InvalidCredentialsError();
         }
 
-        clearRateLimit(`auth:login:${email}`);
+        clearRateLimit(`auth:login:${identifier}`);
 
         // Populate validation cache immediately on successful sign-in
         sessionValidationCache.set(user.id, {
@@ -118,6 +118,7 @@ const { handlers, auth: baseAuth, signIn, signOut } = NextAuth({
         return {
           id: user.id,
           email: user.email,
+          username: user.username,
           name: user.name,
           image: user.image,
           role: user.role,
@@ -131,6 +132,7 @@ const { handlers, auth: baseAuth, signIn, signOut } = NextAuth({
       // 1. Initial sign in
       if (user) {
         token.id = user.id;
+        token.username = (user as any).username ?? null;
         token.role = (user as any).role;
         token.isActive = (user as any).isActive ?? true;
         token.lastValidated = Date.now();
@@ -140,6 +142,7 @@ const { handlers, auth: baseAuth, signIn, signOut } = NextAuth({
       // 2. Client-triggered session update (e.g. profile edit)
       if (trigger === "update" && session) {
         if (session.name) token.name = session.name;
+        if (session.username) token.username = session.username;
         if (session.image) token.picture = session.image;
       }
 
@@ -194,6 +197,7 @@ const { handlers, auth: baseAuth, signIn, signOut } = NextAuth({
     async session({ session, token }) {
       if (token) {
         session.user.id = token.id as string;
+        session.user.username = (token.username as string | null) ?? null;
         session.user.role = (token.role as string) || "PUBLIC";
         session.user.isActive = token.isActive !== false && token.role !== "REVOKED";
       }

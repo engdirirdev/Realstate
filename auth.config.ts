@@ -22,6 +22,10 @@ function getAuthSecret(): string {
 
 export const authConfig = {
   trustHost: true,
+  useSecureCookies:
+    (process.env.AUTH_URL || process.env.NEXTAUTH_URL || "").startsWith(
+      "https://"
+    ),
   secret: getAuthSecret(),
   session: {
     strategy: "jwt",

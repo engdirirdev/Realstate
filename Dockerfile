@@ -11,7 +11,7 @@ FROM base AS deps
 COPY package.json package-lock.json ./
 COPY prisma ./prisma/
 COPY scripts ./scripts/
-RUN npm ci
+RUN NODE_ENV=development npm ci --include=dev
 
 # 3. Builder stage
 FROM base AS builder
@@ -26,6 +26,7 @@ RUN npx prisma generate
 ENV STANDALONE="true"
 ENV NODE_ENV="production"
 ENV NEXT_TELEMETRY_DISABLED=1
+ENV NEXT_BUILD=1
 RUN npm run build
 
 # 4. Production Runner stage

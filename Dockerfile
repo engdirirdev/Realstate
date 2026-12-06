@@ -3,13 +3,14 @@
 
 # 1. Base stage
 FROM node:20-alpine AS base
-RUN apk add --no-cache libc6-compat
+RUN apk add --no-cache libc6-compat openssl
 WORKDIR /app
 
 # 2. Dependencies stage
 FROM base AS deps
 COPY package.json package-lock.json ./
 COPY prisma ./prisma/
+COPY scripts ./scripts/
 RUN npm ci
 
 # 3. Builder stage
@@ -28,22 +29,25 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
 # 4. Production Runner stage
-FROM node:20-alpine AS runner
+FROM base AS runner
 WORKDIR /app
 
 ENV NODE_ENV="production"
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOST="0.0.0.0"
+ENV HOSTNAME="0.0.0.0"
 
 # Create unprivileged system user for container security
 RUN addgroup --system --gid 1001 nodejs && \
     adduser --system --uid 1001 nextjs
 
-# Copy static assets and standalone bundle
+# Copy static assets, Prisma schema, and standalone bundle
 COPY --from=builder /app/public ./public
+COPY --from=builder /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+RUN mkdir -p /app/public/uploads && chown -R nextjs:nodejs /app/public
 
 USER nextjs
 

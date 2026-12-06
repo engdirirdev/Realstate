@@ -58,6 +58,14 @@ export async function PATCH(req: NextRequest, { params }: Props) {
       return authResult.response;
     }
 
+    const existingCustomer = await prisma.user.findFirst({
+      where: { id, role: "CUSTOMER" },
+      select: { id: true },
+    });
+    if (!existingCustomer) {
+      return NextResponse.json({ success: false, error: "Customer not found." }, { status: 404 });
+    }
+
     const body = await req.json();
     const { name, phone, isActive } = body;
 

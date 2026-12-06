@@ -88,6 +88,25 @@ const nextConfig = {
 
   async headers() {
     const isProd = process.env.NODE_ENV === "production";
+    const isHttpsApp = (process.env.AUTH_URL || process.env.NEXT_PUBLIC_APP_URL || "").startsWith("https://");
+    const scriptSrc = isProd
+      ? "script-src 'self' 'unsafe-inline'"
+      : "script-src 'self' 'unsafe-inline' 'unsafe-eval'";
+    const cspDirectives = [
+      "default-src 'self'",
+      "base-uri 'self'",
+      "form-action 'self'",
+      "frame-ancestors 'self'",
+      "object-src 'none'",
+      scriptSrc,
+      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+      "font-src 'self' data: https://fonts.gstatic.com",
+      "img-src 'self' data: blob: https://images.unsplash.com https://plus.unsplash.com https://maps.googleapis.com https://maps.gstatic.com https://lh3.googleusercontent.com https://avatars.githubusercontent.com https:",
+      "connect-src 'self' https:",
+      "frame-src 'self' https://maps.google.com https://www.google.com",
+      ...(isProd && isHttpsApp ? ["upgrade-insecure-requests"] : []),
+    ].join("; ");
+
     const securityHeaders = [
       {
         // Global Security Headers for all HTTP requests
@@ -116,6 +135,10 @@ const nextConfig = {
           {
             key: "Permissions-Policy",
             value: "camera=(), microphone=(), geolocation=(self)",
+          },
+          {
+            key: "Content-Security-Policy",
+            value: cspDirectives,
           },
         ],
       },

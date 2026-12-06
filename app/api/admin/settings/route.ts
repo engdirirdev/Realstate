@@ -4,12 +4,33 @@ import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { dbCache } from "@/lib/cache";
 
+const PUBLIC_SETTING_KEYS = new Set([
+  "site_name",
+  "contact_email",
+  "contact_phone",
+  "contact_address",
+  "contact_hours",
+  "company_description",
+  "social_facebook",
+  "social_twitter",
+  "social_instagram",
+  "social_linkedin",
+  "currency",
+  "enable_ai_chat",
+  "executive_team_members",
+]);
+
 export async function GET() {
   try {
+    const session = await auth();
+    const isAdmin = (session?.user as any)?.role === "ADMIN";
+
     const settingsList = await prisma.systemSetting.findMany();
     const settingsMap: Record<string, string> = {};
     settingsList.forEach((s) => {
-      settingsMap[s.key] = s.value;
+      if (isAdmin || PUBLIC_SETTING_KEYS.has(s.key)) {
+        settingsMap[s.key] = s.value;
+      }
     });
     return NextResponse.json({ success: true, settings: settingsMap });
   } catch (error) {

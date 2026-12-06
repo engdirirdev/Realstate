@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { requireAuth } from "@/lib/auth-guards";
+import { getAuthenticatedUser, requireAuth } from "@/lib/auth-guards";
 import { canManageProperty } from "@/lib/rbac";
 import { cachedDbQuery, invalidatePropertyCache } from "@/lib/cache";
 import { cachedJsonResponse, CACHE_PROFILES } from "@/lib/api-cache";
@@ -39,18 +39,32 @@ export async function GET(
       );
     }
 
-    // Increment view count asynchronously in background
-    prisma.property
-      .update({
-        where: { id },
-        data: { viewCount: { increment: 1 } },
-      })
-      .catch(() => {});
+    const isPublic =
+      (property.status === "APPROVED" || property.status === "PUBLISHED") && property.isActive;
+    if (!isPublic) {
+      const user = await getAuthenticatedUser();
+      if (!user || !canManageProperty(user, property)) {
+        return NextResponse.json(
+          { success: false, error: "Property not found." },
+          { status: 404 }
+        );
+      }
+    }
+
+    // Increment view count asynchronously in background for public views
+    if (isPublic) {
+      prisma.property
+        .update({
+          where: { id },
+          data: { viewCount: { increment: 1 } },
+        })
+        .catch(() => {});
+    }
 
     return cachedJsonResponse(
       req,
       { success: true, data: property },
-      { profile: CACHE_PROFILES.PUBLIC_SHORT }
+      { profile: isPublic ? CACHE_PROFILES.PUBLIC_SHORT : CACHE_PROFILES.PRIVATE_NO_CACHE }
     );
   } catch (error) {
     console.error("[GET /api/properties/[id]]", error);

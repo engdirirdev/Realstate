@@ -38,6 +38,27 @@ const ALLOWED_MIME_TYPES = new Set([
   "application/pdf",
 ]);
 
+const ALLOWED_FOLDERS = new Set(["properties", "documents", "profiles", "avatars"]);
+
+function verifyBinaryMagicBytes(buffer: Buffer, mime: string): boolean {
+  if (mime === "application/pdf") {
+    return buffer.subarray(0, 5).toString("ascii") === "%PDF-";
+  }
+  if (mime === "video/mp4") {
+    return buffer.length >= 8 && buffer.subarray(4, 8).toString("ascii") === "ftyp";
+  }
+  if (mime === "video/webm") {
+    return (
+      buffer.length >= 4 &&
+      buffer[0] === 0x1a &&
+      buffer[1] === 0x45 &&
+      buffer[2] === 0xdf &&
+      buffer[3] === 0xa3
+    );
+  }
+  return mime.startsWith("image/");
+}
+
 /**
  * GET /api/upload?filename=...&contentType=...
  * Generates presigned upload parameters for direct browser-to-S3 uploads,
@@ -51,9 +72,10 @@ export async function GET(request: NextRequest) {
     }
 
     const { searchParams } = new URL(request.url);
-    const filename = searchParams.get("filename") || "upload.jpg";
+    const filename = path.basename(searchParams.get("filename") || "upload.jpg");
     const contentType = searchParams.get("contentType") || "image/jpeg";
-    const folder = searchParams.get("folder") || "properties";
+    const rawFolder = (searchParams.get("folder") || "properties").trim().toLowerCase();
+    const folder = ALLOWED_FOLDERS.has(rawFolder) ? rawFolder : "properties";
 
     const storage = getStorageProvider();
     const presigned = await storage.getPresignedUploadUrl(filename, contentType, folder);
@@ -77,10 +99,11 @@ export async function POST(request: NextRequest) {
       return authResult.response;
     }
     const { user } = authResult;
+    const isCustomer = user.role === "CUSTOMER";
 
-    // Rate Limiting: Max 20 file uploads per minute per authenticated manager
+    // Rate Limiting: Max 20 file uploads per minute per user (10 for customers)
     const rateCheck = checkRateLimit(`upload:${user.id}`, {
-      limit: 20,
+      limit: isCustomer ? 10 : 20,
       windowSeconds: 60,
     });
     if (!rateCheck.allowed) {
@@ -110,9 +133,10 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (filesToProcess.length > 10) {
+    const maxBatch = isCustomer ? 1 : 10;
+    if (filesToProcess.length > maxBatch) {
       return NextResponse.json(
-        { success: false, error: "Maximum 10 files can be uploaded per batch." },
+        { success: false, error: `Maximum ${maxBatch} file(s) can be uploaded per batch.` },
         { status: 400 }
       );
     }
@@ -138,17 +162,30 @@ export async function POST(request: NextRequest) {
           );
         }
 
-        // 3. File Size Caps (100MB video, 25MB images/PDFs)
+        // Customers may upload raster profile images only (max 10MB)
+        if (isCustomer && !mime.startsWith("image/")) {
+          throw new Error("Customers can only upload raster image files (JPG, PNG, WEBP, AVIF).");
+        }
+
+        // 3. File Size Caps (10MB customer avatar, 100MB video, 25MB images/PDFs)
         const isVideo = mime.startsWith("video/");
-        const maxLimit = isVideo ? 100 * 1024 * 1024 : 25 * 1024 * 1024;
+        const maxLimit = isCustomer
+          ? 10 * 1024 * 1024
+          : isVideo
+          ? 100 * 1024 * 1024
+          : 25 * 1024 * 1024;
         if (file.size > maxLimit) {
           throw new Error(
-            `File "${file.name}" exceeds the ${isVideo ? "100MB" : "25MB"} size limit.`
+            `File "${file.name}" exceeds the ${isCustomer ? "10MB" : isVideo ? "100MB" : "25MB"} size limit.`
           );
         }
 
         const bytes = await file.arrayBuffer();
         const buffer = Buffer.from(bytes);
+
+        if (!verifyBinaryMagicBytes(buffer, mime)) {
+          throw new Error(`File "${file.name}" content does not match declared type ${mime}.`);
+        }
 
         // Server-Side Compression: Auto-orient, downsample 8K to 2.5K, and compress to high-efficiency WebP
         const { buffer: processedBuffer, contentType: finalMime, ext: finalExt } = await optimizeUploadBuffer(

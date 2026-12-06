@@ -170,11 +170,30 @@ export async function PATCH(request: NextRequest) {
     }
 
     if (image !== undefined) {
-      updateData.image = image ? String(image).trim() : null;
+      const cleanImage = image ? String(image).trim() : null;
+      if (cleanImage) {
+        const isAllowedImage =
+          cleanImage.startsWith("/uploads/") ||
+          /^https:\/\//i.test(cleanImage) ||
+          /^data:image\/(?:png|jpeg|jpg|webp|avif);base64,[A-Za-z0-9+/=]+$/i.test(cleanImage);
+        if (!isAllowedImage) {
+          return NextResponse.json(
+            { success: false, error: "Invalid profile image URL format." },
+            { status: 400 }
+          );
+        }
+      }
+      updateData.image = cleanImage;
     }
 
-    // Optional password update in the same request
+    // Optional password update in the same request — ALWAYS require currentPassword
     if (newPassword && String(newPassword).trim()) {
+      if (!currentPassword || !String(currentPassword).trim()) {
+        return NextResponse.json(
+          { success: false, error: "Current password is required to set a new password." },
+          { status: 400 }
+        );
+      }
       const cleanNew = String(newPassword).trim();
       const pwdCheck = validateStrongPassword(cleanNew);
       if (!pwdCheck.valid) {
@@ -183,14 +202,12 @@ export async function PATCH(request: NextRequest) {
           { status: 400 }
         );
       }
-      if (currentPassword) {
-        const matches = await bcrypt.compare(String(currentPassword), existingUser.password);
-        if (!matches) {
-          return NextResponse.json(
-            { success: false, error: "Current password is incorrect." },
-            { status: 400 }
-          );
-        }
+      const matches = await bcrypt.compare(String(currentPassword), existingUser.password);
+      if (!matches) {
+        return NextResponse.json(
+          { success: false, error: "Current password is incorrect." },
+          { status: 400 }
+        );
       }
       updateData.password = await bcrypt.hash(cleanNew, 12);
     }

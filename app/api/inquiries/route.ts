@@ -32,16 +32,16 @@ export async function GET(request: NextRequest) {
     const where: any =
       user.role === "USER"
         ? {
-            OR: [
-              { managerId: user.id },
-              { customerId: user.id },
-              { property: { managerId: user.id } },
-              { managerId: null },
-            ],
-          }
+          OR: [
+            { managerId: user.id },
+            { customerId: user.id },
+            { property: { managerId: user.id } },
+            { managerId: null },
+          ],
+        }
         : user.role === "ADMIN"
-        ? {}
-        : { customerId: user.id };
+          ? {}
+          : { customerId: user.id };
 
     const { searchParams } = new URL(request.url);
     const pageParam = searchParams.get("page");
@@ -223,7 +223,7 @@ export async function POST(request: NextRequest) {
               linkUrl: notifyLink,
             },
           })
-          .catch(() => {});
+          .catch(() => { });
       }
 
       return NextResponse.json({ success: true, inquiry });
@@ -308,7 +308,7 @@ export async function POST(request: NextRequest) {
             linkUrl: `/dashboard/inquiries`,
           },
         })
-        .catch(() => {});
+        .catch(() => { });
     }
 
     return NextResponse.json({ success: true, inquiry });
@@ -406,16 +406,21 @@ export async function PATCH(request: NextRequest) {
               linkUrl: `/dashboard/inquiries`,
             },
           })
-          .catch(() => {});
+          .catch(() => { });
       }
 
       return NextResponse.json({ success: true, inquiry: updated });
     }
 
-    // Case B: Manager or Admin is sending the next reply in the shared thread
+    // Case B: Manager or Admin is sending the next reply in the shared thread (never Customers)
+    if (user.role === "CUSTOMER") {
+      return forbiddenResponse(
+        "Forbidden. Customers cannot submit manager replies or override inquiry status."
+      );
+    }
+
     const isAssignedManager =
       existing.managerId === user.id ||
-      existing.customerId === user.id ||
       existing.property?.managerId === user.id ||
       (user.role === "USER" && !existing.managerId);
     const isAdmin = user.role === "ADMIN";
@@ -425,6 +430,12 @@ export async function PATCH(request: NextRequest) {
         "Forbidden. Only the assigned property manager or an administrator can respond to this inquiry."
       );
     }
+
+    const ALLOWED_STATUSES = new Set(["NEW", "READ", "RESPONDED", "CLOSED"]);
+    const nextStatus =
+      typeof status === "string" && ALLOWED_STATUSES.has(status.toUpperCase())
+        ? (status.toUpperCase() as "NEW" | "READ" | "RESPONDED" | "CLOSED")
+        : "RESPONDED";
 
     const nextTurns = [...currentTurns];
     if (response && String(response).trim()) {
@@ -442,7 +453,7 @@ export async function PATCH(request: NextRequest) {
       where: { id: inquiryId },
       data: {
         response: serializeInquiryThread(nextTurns),
-        status: status || "RESPONDED",
+        status: nextStatus,
         ...(!existing.managerId && user.role === "USER" ? { managerId: user.id } : {}),
       },
       include: INQUIRY_INCLUDE,
@@ -468,7 +479,7 @@ export async function PATCH(request: NextRequest) {
                 linkUrl: recipientLink,
               },
             })
-            .catch(() => {});
+            .catch(() => { });
         }
       } else {
         // Shared Customer conversation: notify customer AND (if Admin replied) also notify the assigned manager
@@ -485,7 +496,7 @@ export async function PATCH(request: NextRequest) {
                 linkUrl: `/customer/messages`,
               },
             })
-            .catch(() => {});
+            .catch(() => { });
         }
 
         if (isAdmin && updated.managerId && updated.managerId !== user.id) {
@@ -499,7 +510,7 @@ export async function PATCH(request: NextRequest) {
                 linkUrl: `/dashboard/inquiries`,
               },
             })
-            .catch(() => {});
+            .catch(() => { });
         }
       }
     }

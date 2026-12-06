@@ -70,8 +70,8 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: "Session not found" }, { status: 404 });
     }
 
-    // Authorization check: Registered user sessions can only be accessed by the session owner
-    if (chatSession.userId && chatSession.userId !== userId) {
+    // Authorization check: only authenticated session owner can read saved DB sessions
+    if (!userId || !chatSession.userId || chatSession.userId !== userId) {
       return NextResponse.json({ error: "Access denied to this chat session." }, { status: 403 });
     }
 
@@ -205,8 +205,14 @@ export async function POST(request: NextRequest) {
 
       if (existingSession) {
         // Enforce session ownership isolation:
-        // Registered user sessions can only be accessed and modified by the session owner
+        // Registered user sessions can only be accessed by the owner; unowned guest sessions cannot be hijacked across callers
         if (existingSession.userId && existingSession.userId !== userId) {
+          return NextResponse.json(
+            { error: "Access denied to this chat session." },
+            { status: 403 }
+          );
+        }
+        if (!existingSession.userId && userId) {
           return NextResponse.json(
             { error: "Access denied to this chat session." },
             { status: 403 }

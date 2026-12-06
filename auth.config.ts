@@ -4,6 +4,8 @@ import type { NextAuthConfig } from "next-auth";
  * Edge-compatible NextAuth configuration.
  * Used by middleware.ts to avoid bundling Prisma, MySQL, or bcrypt in the Edge runtime.
  */
+let ephemeralDevSecret: string | undefined;
+
 function getAuthSecret(): string {
   const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
   const isBuildPhase =
@@ -15,7 +17,10 @@ function getAuthSecret(): string {
         "[Security Alert] Missing required AUTH_SECRET or NEXTAUTH_SECRET environment variable in production mode. Run `openssl rand -base64 32` to generate one."
       );
     }
-    return "b140326a76a2785cb7ed14bf60b9f3eb55e7461a74c906f948b4b376e3391acf";
+    if (!ephemeralDevSecret) {
+      ephemeralDevSecret = globalThis.crypto.randomUUID() + "-" + globalThis.crypto.randomUUID();
+    }
+    return ephemeralDevSecret;
   }
   return secret;
 }

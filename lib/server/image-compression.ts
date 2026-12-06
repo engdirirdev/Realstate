@@ -79,13 +79,8 @@ export async function optimizeUploadBuffer(
       savingsPercent: 0,
     };
   } catch (error) {
-    console.warn(`[optimizeUploadBuffer] Failed to compress image (${filename}):`, error);
-    return {
-      buffer,
-      contentType: normalizedMime,
-      ext: filename.includes(".") ? `.${filename.split(".").pop()}` : ".jpg",
-      isOptimized: false,
-    };
+    console.warn(`[optimizeUploadBuffer] Rejected invalid image (${filename}):`, error);
+    throw new Error("Invalid or corrupted image file. Please upload a valid JPG, PNG, WEBP, or AVIF image.");
   }
 }
 

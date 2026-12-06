@@ -4,7 +4,7 @@ import { stat, readFile } from "fs/promises";
 import { createReadStream } from "fs";
 import { Readable } from "stream";
 
-// Map extensions to safe MIME types
+// Map extensions to safe MIME types (SVG excluded to prevent Stored XSS)
 const MIME_TYPES: Record<string, string> = {
   ".jpg": "image/jpeg",
   ".jpeg": "image/jpeg",
@@ -12,7 +12,6 @@ const MIME_TYPES: Record<string, string> = {
   ".webp": "image/webp",
   ".avif": "image/avif",
   ".gif": "image/gif",
-  ".svg": "image/svg+xml",
   ".ico": "image/x-icon",
   ".mp4": "video/mp4",
   ".webm": "video/webm",
@@ -26,15 +25,20 @@ export async function GET(
   try {
     const { path: pathSegments } = await params;
 
-    if (!pathSegments || !Array.isArray(pathSegments) || pathSegments.length === 0) {
+    if (
+      !pathSegments ||
+      !Array.isArray(pathSegments) ||
+      pathSegments.length === 0 ||
+      pathSegments.some((seg) => !seg || seg === "." || seg === ".." || seg.includes("/") || seg.includes("\\") || seg.includes("\0"))
+    ) {
       return new NextResponse("Not Found", { status: 404 });
     }
 
     const uploadsBaseDir = path.resolve(process.cwd(), "public", "uploads");
     const safePath = path.resolve(uploadsBaseDir, ...pathSegments);
 
-    // Path traversal security check: must remain inside uploads directory
-    if (!safePath.startsWith(uploadsBaseDir)) {
+    // Path traversal security check: must remain strictly inside uploads directory
+    if (!safePath.startsWith(uploadsBaseDir + path.sep)) {
       return new NextResponse("Access Denied", { status: 403 });
     }
 

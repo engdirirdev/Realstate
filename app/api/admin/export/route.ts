@@ -2,6 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 
+function escapeCsvCell(value: unknown): string {
+  const str = String(value ?? "");
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
 export async function GET(request: NextRequest) {
   try {
     const session = await auth();
@@ -35,12 +41,12 @@ export async function GET(request: NextRequest) {
 
       const headers = ["ID", "Title", "City", "Type", "Price", "Status", "Bedrooms", "Bathrooms", "Area_m2", "Views", "CreatedAt"];
       const rows = properties.map((p) => [
-        p.id,
-        `"${p.title.replace(/"/g, '""')}"`,
-        p.city,
-        p.type,
+        escapeCsvCell(p.id),
+        escapeCsvCell(p.title),
+        escapeCsvCell(p.city),
+        escapeCsvCell(p.type),
         p.price,
-        p.status,
+        escapeCsvCell(p.status),
         p.bedrooms,
         p.bathrooms,
         p.area,
@@ -66,11 +72,11 @@ export async function GET(request: NextRequest) {
 
       const headers = ["ID", "Name", "Email", "Phone", "Role", "IsActive", "CreatedAt"];
       const rows = users.map((u) => [
-        u.id,
-        `"${u.name.replace(/"/g, '""')}"`,
-        u.email,
-        u.phone || "",
-        u.role,
+        escapeCsvCell(u.id),
+        escapeCsvCell(u.name),
+        escapeCsvCell(u.email),
+        escapeCsvCell(u.phone || ""),
+        escapeCsvCell(u.role),
         u.isActive,
         u.createdAt.toISOString(),
       ]);
@@ -94,13 +100,13 @@ export async function GET(request: NextRequest) {
 
       const headers = ["ID", "TransactionRef", "Amount", "Currency", "Method", "Status", "CustomerID", "CreatedAt"];
       const rows = payments.map((p) => [
-        p.id,
-        p.transactionRef,
+        escapeCsvCell(p.id),
+        escapeCsvCell(p.transactionRef),
         p.amount,
-        p.currency,
-        p.paymentMethod,
-        p.status,
-        p.customerId,
+        escapeCsvCell(p.currency),
+        escapeCsvCell(p.paymentMethod),
+        escapeCsvCell(p.status),
+        escapeCsvCell(p.customerId),
         p.createdAt.toISOString(),
       ]);
 

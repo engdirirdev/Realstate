@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useTransition, useEffect , memo } from "react";
+import { useState, useRef, useTransition, useEffect, memo } from "react";
 import { useRouter } from "next/navigation";
 import {
   Search,
@@ -201,9 +201,8 @@ function PropertiesSearchFilterForm({
 
       {/* Responsive Filter Grid: 1. Property Type -> 2. City / Location -> 3. Listing Type -> 4. Bedrooms -> 5. Max Budget -> 6. Sort */}
       <div
-        className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${
-          isLand ? "xl:grid-cols-5" : "xl:grid-cols-6"
-        } gap-3.5 transition-all duration-300`}
+        className={`grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 ${isLand ? "xl:grid-cols-5" : "xl:grid-cols-6"
+          } gap-3.5 transition-all duration-300`}
       >
         {/* 1. Property Type (First) */}
         <div className="relative group">
